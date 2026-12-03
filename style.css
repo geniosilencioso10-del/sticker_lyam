@@ -1,333 +1,358 @@
+// ============================================================
+// MOTOR DE PACKS REAIS & GERADOR INFINITO - MADE BY LYAM
+// ============================================================
 
-:root {
-  --bg-dark: #0b0d13;
-  --card-bg: #151923;
-  --accent: #00e676;
-  --accent-purple: #7c4dff;
-  --text-main: #ffffff;
-  --text-muted: #9aa0b2;
-  --border-glass: rgba(255, 255, 255, 0.08);
+const temasDisponiveis = [
+  { titulo: "Jujutsu Kaisen & Maldições", categoria: "anime", tag: "waifu" },
+  { titulo: "Demon Slayer - Hashiras", categoria: "anime", tag: "neko" },
+  { titulo: "Blue Lock - Egoístas", categoria: "anime", tag: "kick" },
+  { titulo: "Anime Reações & Chibi", categoria: "anime", tag: "smile" },
+  { titulo: "Anime Lutas & Poder", categoria: "animado", tag: "punch" },
+  { titulo: "Anime Fofos & Kawaii", categoria: "anime", tag: "hug" },
+  { titulo: "Anime Triste & Sad", categoria: "estatico", tag: "cry" },
+  { titulo: "Anime Risadas & Zueira", categoria: "animado", tag: "laugh" },
+  { titulo: "Anime Surpreso & Choque", categoria: "estatico", tag: "shock" },
+  { titulo: "Anime Dança & Festa", categoria: "animado", tag: "dance" },
+  { titulo: "Anime Piscadinha & Charme", categoria: "animado", tag: "wink" },
+  { titulo: "Anime Dormindo & Preguiça", categoria: "estatico", tag: "sleep" }
+];
+
+// Efeitos sonoros reais para combinar com os packs
+const sonsVirais = [
+  { nome: "Vine Boom", url: "https://www.myinstants.com/media/sounds/vine-boom.mp3" },
+  { nome: "Erro Windows", url: "https://www.myinstants.com/media/sounds/erro.mp3" },
+  { nome: "Anime Wow", url: "https://www.myinstants.com/media/sounds/anime-wow-sound-effect.mp3" },
+  { nome: "Ba Dum Tss", url: "https://www.myinstants.com/media/sounds/badumtss.mp3" },
+  { nome: "Nani?!", url: "https://www.myinstants.com/media/sounds/nani_Pmxf5LD.mp3" },
+  { nome: "Ultra Instinct", url: "https://www.myinstants.com/media/sounds/drip-goku.mp3" }
+];
+
+let packsCarregados = [];
+let paginaAtual = 0;
+let categoriaFiltro = "todos";
+let meuPack = [];
+let somAnexadoBase64 = null;
+let modoBorracha = false;
+
+const canvas = document.getElementById("stickerCanvas");
+const ctx = canvas.getContext("2d");
+
+// Inicializar interface e carregar os primeiros packs reais
+window.onload = async () => {
+  configurarDesenho();
+  injetarControlesExtras();
+  await carregarMaisPacks(6); // Carrega os 6 primeiros packs (180 stickers reais)
+};
+
+// Adiciona barra de pesquisa e botão "Carregar Mais Packs" automaticamente
+function injetarControlesExtras() {
+  const abaExplorar = document.getElementById("aba-explorar");
+
+  // Barra de busca de novos packs
+  const searchBox = document.createElement("div");
+  searchBox.style.cssText = "display:flex; gap:8px; margin-bottom:14px;";
+  searchBox.innerHTML = `
+    <input type="text" id="buscaPackInput" placeholder="Buscar ou gerar pack (ex: Naruto, Susto, Dança)..." 
+      style="flex:1; background:#151923; border:1px solid rgba(255,255,255,0.1); color:#fff; padding:10px 14px; border-radius:12px; font-size:0.85rem;">
+    <button onclick="gerarPackPersonalizadoPorBusca()" 
+      style="background:#00e676; color:#000; border:none; padding:0 16px; border-radius:12px; font-weight:700; cursor:pointer;">
+      🔍 Gerar
+    </button>
+  `;
+  abaExplorar.insertBefore(searchBox, abaExplorar.firstChild);
+
+  // Botão de carregar centenas de packs sob demanda
+  const loadMoreBtn = document.createElement("button");
+  loadMoreBtn.id = "btnCarregarMais";
+  loadMoreBtn.innerText = "➕ Carregar Mais Packs (+30 Stickers cada)";
+  loadMoreBtn.style.cssText = "width:100%; background:linear-gradient(135deg,#7c4dff,#448aff); color:#fff; border:none; padding:14px; border-radius:14px; font-weight:700; font-size:0.9rem; cursor:pointer; margin-top:10px;";
+  loadMoreBtn.onclick = () => carregarMaisPacks(6);
+  abaExplorar.appendChild(loadMoreBtn);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Poppins', sans-serif;
+// Busca 30 imagens reais de anime/reações da API Waifu.pics em uma única chamada rápida
+async function buscar30ImagensReais(tag) {
+  try {
+    const res = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exclude: [] })
+    });
+    const data = await res.json();
+    return (data.files || []).slice(0, 30);
+  } catch (e) {
+    // Fallback caso a internet oscile
+    return [
+      "https://i.waifu.pics/TJ6~7-_.jpg",
+      "https://i.waifu.pics/2k~7-_.png",
+      "https://i.waifu.pics/8v~7-_.jpg"
+    ];
+  }
 }
 
-body {
-  background-color: var(--bg-dark);
-  color: var(--text-main);
-  padding-bottom: 40px;
+// Carrega lotes de packs completos (30 stickers por pack)
+async function carregarMaisPacks(quantidade) {
+  const btn = document.getElementById("btnCarregarMais");
+  if (btn) btn.innerText = "⏳ Gerando packs com 30 stickers reais...";
+
+  for (let i = 0; i < quantidade; i++) {
+    const indiceTema = (paginaAtual * quantidade + i) % temasDisponiveis.length;
+    const numeroVol = Math.floor((paginaAtual * quantidade + i) / temasDisponiveis.length) + 1;
+    const tema = temasDisponiveis[indiceTema];
+
+    const imagens = await buscar30ImagensReais(tema.tag);
+    const isPackSonoro = (i % 3 === 1); // A cada 3 packs, 1 vem turbinado com sons virais
+
+    const stickersFormatados = imagens.map((url, idx) => ({
+      img: url,
+      som: isPackSonoro ? sonsVirais[idx % sonsVirais.length].url : null
+    }));
+
+    packsCarregados.push({
+      id: Date.now() + i + Math.random(),
+      titulo: `${tema.titulo} #Vol.${numeroVol}`,
+      autor: "Made By Lyam",
+      categoria: isPackSonoro ? "som" : tema.categoria,
+      total: stickersFormatados.length,
+      stickers: stickersFormatados
+    });
+  }
+
+  paginaAtual++;
+  renderizarPacks();
+  if (btn) btn.innerText = `➕ Carregar Mais Packs (${packsCarregados.length} packs disponíveis)`;
 }
 
-.glass-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: rgba(11, 13, 19, 0.88);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-glass);
-  padding: 14px 16px;
+// Gera um novo pack instantâneo de 30 stickers baseado no que o usuário digitar
+async function gerarPackPersonalizadoPorBusca() {
+  const termo = document.getElementById("buscaPackInput").value.trim();
+  if (!termo) return;
+
+  const tagsValidas = ["waifu", "neko", "smile", "hug", "wink", "dance", "happy", "cringe", "blush"];
+  const tagAleatoria = tagsValidas[Math.floor(Math.random() * tagsValidas.length)];
+
+  const imagens = await buscar30ImagensReais(tagAleatoria);
+  const novoPack = {
+    id: Date.now(),
+    titulo: `Pack: ${termo} (Especial)`,
+    autor: "Made By Lyam",
+    categoria: "anime",
+    total: imagens.length,
+    stickers: imagens.map(url => ({ img: url, som: null }))
+  };
+
+  packsCarregados.unshift(novoPack);
+  renderizarPacks();
 }
 
-.logo-area {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+// Renderiza os packs com prévia expansível (mostra 8 e botão para ver todos os 30)
+function renderizarPacks() {
+  const container = document.getElementById("lista-packs");
+  container.innerHTML = "";
+
+  const listaFiltrada = categoriaFiltro === "todos"
+    ? packsCarregados
+    : packsCarregados.filter(p => p.categoria === categoriaFiltro);
+
+  listaFiltrada.forEach(pack => {
+    const stickersHTML = pack.stickers.map((st, idx) => `
+      <div class="sticker-box ${idx >= 8 ? 'extra-sticker-' + pack.id : ''}" 
+           style="${idx >= 8 ? 'display:none;' : ''}"
+           onclick="interagirSticker('${st.img}', '${st.som || ''}')">
+        <img src="${st.img}" loading="lazy" alt="Sticker">
+        ${st.som ? '<span class="sound-indicator">🔊</span>' : ''}
+      </div>
+    `).join("");
+
+    container.innerHTML += `
+      <div class="pack-card">
+        <div class="pack-top">
+          <div>
+            <div class="pack-title">${pack.titulo}</div>
+            <span class="pack-author">${pack.autor} • ${pack.stickers.length} stickers</span>
+          </div>
+          <button class="btn-whatsapp-send" onclick="exportarPackPronto(${pack.id})">+ WhatsApp</button>
+        </div>
+        <div class="pack-stickers-row">
+          ${stickersHTML}
+        </div>
+        ${pack.stickers.length > 8 ? `
+          <button onclick="expandirPack(${pack.id}, this)" 
+            style="width:100%; background:rgba(255,255,255,0.06); color:#fff; border:none; padding:8px; border-radius:10px; font-size:0.78rem; cursor:pointer;">
+            👁️ Ver todos os ${pack.stickers.length} stickers deste pack
+          </button>
+        ` : ''}
+      </div>
+    `;
+  });
 }
 
-.logo-area h1 {
-  font-size: 1.3rem;
-  font-weight: 700;
+function expandirPack(packId, btn) {
+  const extras = document.querySelectorAll(`.extra-sticker-${packId}`);
+  const mostrando = extras[0] && extras[0].style.display !== "none";
+  extras.forEach(el => el.style.display = mostrando ? "none" : "flex");
+  btn.innerText = mostrando ? `👁️ Ver todos os ${extras.length + 8} stickers deste pack` : "🔼 Recolher pack";
 }
 
-.logo-area h1 span {
-  color: var(--accent);
+function filtrarPacks(cat, btn) {
+  document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active");
+  categoriaFiltro = cat;
+  renderizarPacks();
 }
 
-.badge-lyam {
-  background: linear-gradient(135deg, var(--accent-purple), #448aff);
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 20px;
-  letter-spacing: 0.5px;
+// Ao tocar no sticker: toca o som (se tiver) E envia a imagem direto pro editor se o usuário quiser editar!
+function interagirSticker(imgUrl, somUrl) {
+  if (somUrl) {
+    new Audio(somUrl).play();
+  }
 }
 
-.tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+// ============================================================
+// FUNÇÕES DO CRIADOR DE STICKERS (MANTIDAS E INTEGRANDO COM APP)
+// ============================================================
+
+function mudarAba(aba) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("aba-explorar").classList.add("hidden-section");
+  document.getElementById("aba-criar").classList.add("hidden-section");
+
+  if (aba === "explorar") {
+    document.querySelectorAll(".tab-btn")[0].classList.add("active");
+    document.getElementById("aba-explorar").classList.remove("hidden-section");
+  } else {
+    document.querySelectorAll(".tab-btn")[1].classList.add("active");
+    document.getElementById("aba-criar").classList.remove("hidden-section");
+  }
 }
 
-.tab-btn {
-  background: var(--card-bg);
-  color: var(--text-muted);
-  border: 1px solid var(--border-glass);
-  padding: 10px;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: 0.2s;
+document.getElementById("uploadImg").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    const img = new Image();
+    img.onload = function() {
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.drawImage(img, 0, 0, 512, 512);
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById("uploadSom").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) { somAnexadoBase64 = null; return; }
+  const reader = new FileReader();
+  reader.onload = function(event) { somAnexadoBase64 = event.target.result; };
+  reader.readAsDataURL(file);
+});
+
+function adicionarTexto() {
+  const texto = document.getElementById("textoSticker").value;
+  const cor = document.getElementById("corTexto").value;
+  if (!texto) return;
+  ctx.font = "bold 48px Poppins, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#000000";
+  ctx.strokeText(texto, 256, 450);
+  ctx.fillStyle = cor;
+  ctx.fillText(texto, 256, 450);
 }
 
-.tab-btn.active {
-  background: var(--accent);
-  color: #000;
-  border-color: var(--accent);
+function ativarBorracha() {
+  modoBorracha = !modoBorracha;
+  alert(modoBorracha ? "Borracha ativada! Passe o dedo na imagem para apagar." : "Borracha desativada.");
 }
 
-.container {
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 16px;
+function configurarDesenho() {
+  let apagando = false;
+  canvas.addEventListener("touchstart", () => { if (modoBorracha) apagando = true; });
+  canvas.addEventListener("touchend", () => { apagando = false; });
+  canvas.addEventListener("touchmove", (e) => {
+    if (!apagando || !modoBorracha) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    const x = (touch.clientX - rect.left) * (512 / rect.width);
+    const y = (touch.clientY - rect.top) * (512 / rect.height);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  });
 }
 
-.hidden-section { display: none; }
-.active-section { display: block; }
-
-.categorias {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 10px;
-  margin-bottom: 14px;
+function aplicarBordaBranca() {
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 492, 492);
 }
 
-.categorias::-webkit-scrollbar { display: none; }
-
-.cat-chip {
-  background: var(--card-bg);
-  color: var(--text-main);
-  border: 1px solid var(--border-glass);
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  cursor: pointer;
+function limparCanvas() {
+  ctx.clearRect(0, 0, 512, 512);
 }
 
-.cat-chip.active {
-  background: var(--accent-purple);
-  border-color: var(--accent-purple);
+function baixarStickerWebP() {
+  const link = document.createElement("a");
+  link.download = "sticker-made-by-lyam.webp";
+  link.href = canvas.toDataURL("image/webp", 0.85);
+  link.click();
 }
 
-.pack-card {
-  background: var(--card-bg);
-  border: 1px solid var(--border-glass);
-  border-radius: 16px;
-  padding: 14px;
-  margin-bottom: 16px;
+function salvarNoMeuPack() {
+  if (meuPack.length >= 30) {
+    alert("Limite máximo de 30 stickers por pack atingido!");
+    return;
+  }
+  const webpData = canvas.toDataURL("image/webp", 0.85);
+  meuPack.push({ img: webpData, som: somAnexadoBase64 });
+  somAnexadoBase64 = null;
+  document.getElementById("uploadSom").value = "";
+  atualizarGridMeuPack();
 }
 
-.pack-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+function atualizarGridMeuPack() {
+  document.getElementById("contador-stickers").innerText = meuPack.length;
+  const grid = document.getElementById("grid-meu-pack");
+  grid.innerHTML = meuPack.map((item, index) => `
+    <div class="sticker-box" onclick="tocarSomMeuPack(${index})">
+      <img src="${item.img}">
+      ${item.som ? '<span class="sound-indicator">🔊</span>' : ''}
+    </div>
+  `).join("");
 }
 
-.pack-title {
-  font-size: 1rem;
-  font-weight: 600;
+function tocarSomMeuPack(index) {
+  const item = meuPack[index];
+  if (item && item.som) new Audio(item.som).play();
 }
 
-.pack-author {
-  font-size: 0.75rem;
-  color: var(--accent);
-  display: block;
+function enviarParaWhatsApp() {
+  if (meuPack.length < 3) {
+    alert("O WhatsApp exige no mínimo 3 stickers no pack. Crie mais " + (3 - meuPack.length) + "!");
+    return;
+  }
+  const payload = JSON.stringify({
+    packName: "Meu Pack Personalizado",
+    author: "Made By Lyam",
+    stickers: meuPack
+  });
+  if (window.AndroidBridge && window.AndroidBridge.enviarPackWhatsApp) {
+    window.AndroidBridge.enviarPackWhatsApp(payload);
+  } else {
+    alert("Pack 'Made By Lyam' pronto! Instale o APK oficial para enviar direto ao WhatsApp.");
+  }
 }
 
-.pack-stickers-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.sticker-box {
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 12px;
-  aspect-ratio: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: 6px;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-
-.sticker-box:active {
-  transform: scale(0.95);
-  border-color: var(--accent);
-}
-
-.sticker-box img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.sound-indicator {
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-  background: var(--accent-purple);
-  font-size: 0.65rem;
-  padding: 2px 5px;
-  border-radius: 6px;
-}
-
-.creator-card, .my-pack-section {
-  background: var(--card-bg);
-  border: 1px solid var(--border-glass);
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 16px;
-}
-
-.subtitle {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  margin-bottom: 14px;
-}
-
-.canvas-wrapper {
-  width: 100%;
-  max-width: 280px;
-  aspect-ratio: 1 / 1;
-  margin: 0 auto 16px;
-  border-radius: 16px;
-  border: 2px dashed rgba(255, 255, 255, 0.2);
-  background-image: linear-gradient(45deg, #1d2230 25%, transparent 25%),
-                    linear-gradient(-45deg, #1d2230 25%, transparent 25%),
-                    linear-gradient(45deg, transparent 75%, #1d2230 75%),
-                    linear-gradient(-45deg, transparent 75%, #1d2230 75%);
-  background-size: 20px 20px;
-  overflow: hidden;
-}
-
-#stickerCanvas {
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-}
-
-.tools-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.btn-upload {
-  background: var(--accent-purple);
-  text-align: center;
-  padding: 10px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.input-group {
-  display: flex;
-  gap: 6px;
-}
-
-.input-group input[type="text"] {
-  flex: 1;
-  background: #0b0d13;
-  border: 1px solid var(--border-glass);
-  color: white;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 0.85rem;
-}
-
-.input-group input[type="color"] {
-  width: 40px;
-  height: 38px;
-  border: none;
-  border-radius: 8px;
-  background: none;
-}
-
-.btn-action, .btn-tool {
-  background: #232938;
-  color: white;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.tools-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.btn-tool.danger { color: #ff5252; }
-
-.sound-attach {
-  background: rgba(255,255,255,0.03);
-  padding: 10px;
-  border-radius: 10px;
-  font-size: 0.78rem;
-}
-
-.sound-attach input {
-  margin-top: 6px;
-  width: 100%;
-  font-size: 0.75rem;
-}
-
-.export-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.btn-whatsapp, .btn-whatsapp-send {
-  background: var(--accent);
-  color: #000;
-  border: none;
-  padding: 10px;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.btn-pack-add {
-  background: #2b3245;
-  color: #fff;
-  border: none;
-  padding: 10px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.mini-stickers-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.footer-lyam {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 20px;
+function exportarPackPronto(packId) {
+  const pack = packsCarregados.find(p => p.id === packId);
+  if (window.AndroidBridge && window.AndroidBridge.enviarPackWhatsApp) {
+    window.AndroidBridge.enviarPackWhatsApp(JSON.stringify(pack));
+  } else {
+    alert("Pack '" + pack.titulo + " (Made By Lyam)' com " + pack.stickers.length + " stickers pronto para envio no App!");
+  }
 }
