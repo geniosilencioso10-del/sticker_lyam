@@ -1,6 +1,9 @@
 // ============================================================
-// MOTOR DE MILHARES DE STICKERS REAIS (30 POR PACK) - MADE BY LYAM
+// MOTOR DE 30.000 STICKERS (1.000 PACKS x 30) - 1 PACK POR VEZ
 // ============================================================
+
+const TOTAL_PACKS_CATALOGO = 1000; // 1.000 packs x 30 stickers = 30.000 stickers
+const STICKERS_POR_PACK = 30;
 
 const colecoesTematicas = [
   { base: "Anime Reações & Expressões", categoria: "estatico", tag: "smile" },
@@ -24,9 +27,11 @@ const sonsVirais = [
 ];
 
 let poolImagensPorTag = {};
-let packsGerados = [];
+let packsCustomizados = [];
 let categoriaAtiva = "todos";
-let loteAtual = 0;
+let indicePackAtual = 0;
+let packAtualEmExibicao = null;
+
 let meuPack = [];
 let somAnexadoBase64 = null;
 let modoBorracha = false;
@@ -36,121 +41,168 @@ const ctx = canvas.getContext("2d");
 
 window.onload = async () => {
   configurarDesenho();
-  prepararInterfaceExtra();
-  await carregarLoteDePacks(40); // 40 packs x 30 stickers = 1.200 stickers reais logo de início
+  prepararInterface();
+  await renderizarPackAtual();
 };
 
-function prepararInterfaceExtra() {
+function prepararInterface() {
   const abaExplorar = document.getElementById("aba-explorar");
 
   const statsBar = document.createElement("div");
   statsBar.className = "stats-bar";
   statsBar.innerHTML = `
-    <span>Catálogo ativo: <strong id="totalStickersCount">0</strong> stickers reais</span>
-    <span><strong id="totalPacksCount">0</strong> packs (30/pack)</span>
+    <span>Acervo: <strong>30.000</strong> stickers</span>
+    <span><strong>1.000</strong> packs (30/pack)</span>
   `;
 
   const searchRow = document.createElement("div");
   searchRow.className = "search-row";
   searchRow.innerHTML = `
-    <input type="text" id="buscaPackInput" placeholder="Digite um tema (ex: Naruto, Susto, Meme, Luta)...">
-    <button class="btn-generate" onclick="gerarPackPorTema()">+ Gerar 30</button>
+    <input type="text" id="buscaPackInput" placeholder="Tema (ex: Naruto, Susto, Meme)...">
+    <button class="btn-generate" onclick="gerarPackPorTema()">+ Pack 30</button>
   `;
 
-  const loadMoreBtn = document.createElement("button");
-  loadMoreBtn.id = "btnCarregarMais";
-  loadMoreBtn.className = "btn-load-more";
-  loadMoreBtn.innerText = "⚡ Gerar Mais 40 Packs (+1.200 Stickers)";
-  loadMoreBtn.onclick = () => carregarLoteDePacks(40);
+  const pagerBar = document.createElement("div");
+  pagerBar.className = "pager-bar";
+  pagerBar.innerHTML = `
+    <button class="btn-nav" onclick="mudarPack(-1)">⬅️ Anterior</button>
+    <div class="pager-info" id="indicadorPack">Pack 1 / 1000</div>
+    <button class="btn-nav" onclick="mudarPack(1)">Próximo ➡️</button>
+  `;
 
   abaExplorar.insertBefore(statsBar, abaExplorar.firstChild);
   abaExplorar.insertBefore(searchRow, statsBar.nextSibling);
-  abaExplorar.appendChild(loadMoreBtn);
+  abaExplorar.insertBefore(pagerBar, document.getElementById("lista-packs"));
 }
 
-// Busca um lote grande de imagens reais de cada tag para montar centenas de packs rapidamente
+function criarFallbackSvg(indice) {
+  const cores = ["#7c4dff", "#00e676", "#3d5afe", "#ff6b6b", "#00bcd4"];
+  const cor = cores[indice % cores.length];
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' rx='24' fill='#191f30'/><circle cx='100' cy='84' r='40' fill='${cor}'/><text x='100' y='162' font-size='22' font-family='sans-serif' fill='#ffffff' text-anchor='middle'>#${indice + 1}</text></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
 async function garantirPoolTag(tag) {
-  if (poolImagensPorTag[tag] && poolImagensPorTag[tag].length >= 30) {
+  if (poolImagensPorTag[tag] && poolImagensPorTag[tag].length >= 15) {
     return poolImagensPorTag[tag];
   }
 
-  let acumuladas = poolImagensPorTag[tag] ? [...poolImagensPorTag[tag]] : [];
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
-    try {
-      const resp = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ exclude: [] })
-      });
-      const json = await resp.json();
-      if (Array.isArray(json.files)) {
-        json.files.forEach(url => {
-          if (!acumuladas.includes(url)) acumuladas.push(url);
-        });
-      }
-    } catch (_) {
-      // Continua com o que já foi carregado
+  let acumuladas = [];
+  try {
+    const resp = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exclude: [] })
+    });
+    const json = await resp.json();
+    if (Array.isArray(json.files) && json.files.length > 0) {
+      acumuladas = json.files;
     }
+  } catch (_) {
+    // Usa fallback imediato se a rede demorar
   }
 
-  if (acumuladas.length === 0) {
-    acumuladas = [
-      "https://i.waifu.pics/TJ6~7-_.jpg",
-      "https://i.waifu.pics/2k~7-_.png",
-      "https://i.waifu.pics/8v~7-_.jpg"
-    ];
+  for (let i = 0; i < 30; i++) {
+    acumuladas.push(criarFallbackSvg(i));
   }
 
   poolImagensPorTag[tag] = acumuladas;
   return acumuladas;
 }
 
-// Garante exatamente 30 stickers por pack rotacionando imagens reais da pool
-function montar30Stickers(pool, deslocamento, comSom) {
-  const resultado = [];
-  for (let i = 0; i < 30; i++) {
-    const imgUrl = pool[(deslocamento + i) % pool.length];
-    resultado.push({
-      img: imgUrl,
-      som: comSom ? sonsVirais[(deslocamento + i) % sonsVirais.length] : null
-    });
-  }
-  return resultado;
+function obterDefinicaoPack(indiceGlobal) {
+  const tema = colecoesTematicas[indiceGlobal % colecoesTematicas.length];
+  const volume = Math.floor(indiceGlobal / colecoesTematicas.length) + 1;
+  const comSom = (indiceGlobal % 5 === 4);
+
+  return {
+    id: "pack_" + indiceGlobal,
+    indiceGlobal,
+    titulo: `${tema.base} • Vol. ${volume}`,
+    autor: "Made By Lyam",
+    categoria: comSom ? "som" : tema.categoria,
+    tag: tema.tag,
+    comSom
+  };
 }
 
-async function carregarLoteDePacks(quantidadePacks) {
-  const btn = document.getElementById("btnCarregarMais");
-  if (btn) btn.innerText = "⏳ Carregando centenas de stickers reais...";
+async function renderizarPackAtual() {
+  const listaContainer = document.getElementById("lista-packs");
+  listaContainer.innerHTML = `<div class="pack-card"><div class="pack-meta">Carregando 1 pack de 30 stickers...</div></div>`;
 
-  // Garante que todas as tags tenham imagens carregadas antes de montar os packs
-  for (const tema of colecoesTematicas) {
-    await garantirPoolTag(tema.tag);
+  let packInfo;
+  if (packsCustomizados.length > 0 && indicePackAtual === 0 && categoriaAtiva === "todos") {
+    packInfo = packsCustomizados[0];
+  } else {
+    let passo = indicePackAtual;
+    let candidato = obterDefinicaoPack(passo);
+
+    if (categoriaAtiva !== "todos") {
+      let tentativas = 0;
+      while (candidato.categoria !== categoriaAtiva && tentativas < TOTAL_PACKS_CATALOGO) {
+        passo = (passo + 1) % TOTAL_PACKS_CATALOGO;
+        candidato = obterDefinicaoPack(passo);
+        tentativas++;
+      }
+      indicePackAtual = passo;
+    }
+    packInfo = candidato;
   }
 
-  for (let i = 0; i < quantidadePacks; i++) {
-    const indiceGlobal = loteAtual * quantidadePacks + i;
-    const tema = colecoesTematicas[indiceGlobal % colecoesTematicas.length];
-    const volume = Math.floor(indiceGlobal / colecoesTematicas.length) + 1;
-    const comSom = (indiceGlobal % 5 === 4);
-
-    const pool = poolImagensPorTag[tema.tag];
-    const stickers30 = montar30Stickers(pool, indiceGlobal * 7, comSom);
-
-    packsGerados.push({
-      id: "pack_" + indiceGlobal + "_" + Date.now(),
-      titulo: `${tema.base} • Vol. ${volume}`,
-      autor: "Made By Lyam",
-      categoria: comSom ? "som" : tema.categoria,
-      stickers: stickers30
+  const pool = await garantirPoolTag(packInfo.tag);
+  const stickers30 = [];
+  for (let i = 0; i < STICKERS_POR_PACK; i++) {
+    const imgUrl = pool[(packInfo.indiceGlobal * 3 + i) % pool.length];
+    stickers30.push({
+      img: imgUrl,
+      som: packInfo.comSom ? sonsVirais[(packInfo.indiceGlobal + i) % sonsVirais.length] : null
     });
   }
 
-  loteAtual++;
-  renderizarPacks();
+  packAtualEmExibicao = {
+    id: packInfo.id,
+    packName: packInfo.titulo,
+    author: packInfo.autor,
+    stickers: stickers30
+  };
 
-  if (btn) {
-    btn.innerText = `⚡ Gerar Mais 40 Packs (+1.200 Stickers) • Total: ${packsGerados.length} packs`;
+  const indicador = document.getElementById("indicadorPack");
+  if (indicador) {
+    indicador.innerText = `Pack ${indicePackAtual + 1} / ${TOTAL_PACKS_CATALOGO}`;
   }
+
+  const miniaturas = stickers30.map((st, idx) => `
+    <div class="sticker-box" onclick="interagirSticker('${st.img}', '${st.som || ''}')">
+      <img src="${st.img}" alt="Sticker ${idx + 1}" onerror="this.onerror=null;this.src='${criarFallbackSvg(idx)}';">
+      ${st.som ? '<span class="sound-indicator">🔊</span>' : ''}
+    </div>
+  `).join("");
+
+  listaContainer.innerHTML = `
+    <div class="pack-card">
+      <div class="pack-top">
+        <div>
+          <div class="pack-title">${packInfo.titulo}</div>
+          <div class="pack-meta">${packInfo.autor} • 30 stickers</div>
+        </div>
+        <button class="btn-whatsapp-send" onclick="exportarPackAtual()">+ WhatsApp</button>
+      </div>
+      <div class="pack-stickers-row">${miniaturas}</div>
+    </div>
+  `;
+}
+
+async function mudarPack(delta) {
+  indicePackAtual = (indicePackAtual + delta + TOTAL_PACKS_CATALOGO) % TOTAL_PACKS_CATALOGO;
+  await renderizarPackAtual();
+}
+
+async function filtrarPacks(cat, btn) {
+  document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active");
+  categoriaAtiva = cat;
+  indicePackAtual = 0;
+  await renderizarPackAtual();
 }
 
 async function gerarPackPorTema() {
@@ -158,92 +210,36 @@ async function gerarPackPorTema() {
   const termo = input.value.trim();
   if (!termo) return;
 
-  const temaBase = colecoesTematicas[packsGerados.length % colecoesTematicas.length];
-  const pool = await garantirPoolTag(temaBase.tag);
-  const stickers30 = montar30Stickers(pool, packsGerados.length * 11, false);
-
-  packsGerados.unshift({
+  const temaBase = colecoesTematicas[indicePackAtual % colecoesTematicas.length];
+  packsCustomizados = [{
     id: "custom_" + Date.now(),
-    titulo: `${termo} (Pack 30 Stickers)`,
+    indiceGlobal: Math.floor(Math.random() * 900),
+    titulo: `${termo} (30 Stickers)`,
     autor: "Made By Lyam",
     categoria: temaBase.categoria,
-    stickers: stickers30
-  });
+    tag: temaBase.tag,
+    comSom: false
+  }];
 
+  indicePackAtual = 0;
+  categoriaAtiva = "todos";
   input.value = "";
-  renderizarPacks();
-}
-
-function renderizarPacks() {
-  const listaContainer = document.getElementById("lista-packs");
-  const filtrados = categoriaAtiva === "todos"
-    ? packsGerados
-    : packsGerados.filter(p => p.categoria === categoriaAtiva);
-
-  const totalStickers = filtrados.reduce((acc, p) => acc + p.stickers.length, 0);
-  const totalStickersEl = document.getElementById("totalStickersCount");
-  const totalPacksEl = document.getElementById("totalPacksCount");
-  if (totalStickersEl) totalStickersEl.innerText = totalStickers.toLocaleString("pt-BR");
-  if (totalPacksEl) totalPacksEl.innerText = filtrados.length.toLocaleString("pt-BR");
-
-  // Renderiza até 60 packs por vez na tela para manter a rolagem rápida e fluida no celular
-  const visiveis = filtrados.slice(0, 60);
-
-  listaContainer.innerHTML = visiveis.map(pack => {
-    const miniaturas = pack.stickers.map((st, idx) => `
-      <div class="sticker-box ${idx >= 10 ? 'extra-' + pack.id : ''}"
-           style="${idx >= 10 ? 'display:none;' : ''}"
-           onclick="interagirSticker('${st.img}', '${st.som || ''}')">
-        <img src="${st.img}" loading="lazy" alt="Sticker">
-        ${st.som ? '<span class="sound-indicator">🔊</span>' : ''}
-      </div>
-    `).join("");
-
-    return `
-      <div class="pack-card">
-        <div class="pack-top">
-          <div>
-            <div class="pack-title">${pack.titulo}</div>
-            <div class="pack-meta">${pack.autor} • ${pack.stickers.length} stickers</div>
-          </div>
-          <button class="btn-whatsapp-send" onclick="exportarPackPronto('${pack.id}')">+ WhatsApp</button>
-        </div>
-        <div class="pack-stickers-row">${miniaturas}</div>
-        <button class="btn-expand" onclick="alternarPack('${pack.id}', this)">
-          Ver todos os ${pack.stickers.length} stickers
-        </button>
-      </div>
-    `;
-  }).join("");
-}
-
-function alternarPack(packId, btn) {
-  const extras = document.querySelectorAll(`.extra-${packId}`);
-  if (!extras.length) return;
-  const abrindo = extras[0].style.display === "none";
-  extras.forEach(el => {
-    el.style.display = abrindo ? "flex" : "none";
-  });
-  btn.innerText = abrindo ? "Ocultar stickers extras" : "Ver todos os 30 stickers";
-}
-
-async function filtrarPacks(cat, btn) {
-  document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
-  btn.classList.add("active");
-  categoriaAtiva = cat;
-
-  // Se clicar em "Todos" e ainda tiver poucos packs, já gera mais para passar de 1.000 stickers
-  if (cat === "todos" && packsGerados.length < 40) {
-    await carregarLoteDePacks(40 - packsGerados.length);
-    return;
-  }
-
-  renderizarPacks();
+  await renderizarPackAtual();
 }
 
 function interagirSticker(imgUrl, somUrl) {
   if (somUrl) {
     new Audio(somUrl).play();
+  }
+}
+
+function exportarPackAtual() {
+  if (!packAtualEmExibicao) return;
+  const payload = JSON.stringify(packAtualEmExibicao);
+  if (window.AndroidBridge && window.AndroidBridge.enviarPackWhatsApp) {
+    window.AndroidBridge.enviarPackWhatsApp(payload);
+  } else {
+    alert(`Pack "${packAtualEmExibicao.packName}" (Made By Lyam) com 30 stickers pronto!`);
   }
 }
 
@@ -384,15 +380,5 @@ function enviarParaWhatsApp() {
     window.AndroidBridge.enviarPackWhatsApp(payload);
   } else {
     alert("Pack 'Made By Lyam' pronto para envio no App!");
-  }
-}
-
-function exportarPackPronto(packId) {
-  const pack = packsGerados.find(p => p.id === packId);
-  if (!pack) return;
-  if (window.AndroidBridge && window.AndroidBridge.enviarPackWhatsApp) {
-    window.AndroidBridge.enviarPackWhatsApp(JSON.stringify(pack));
-  } else {
-    alert("Pack '" + pack.titulo + " (Made By Lyam)' com " + pack.stickers.length + " stickers pronto!");
   }
 }
