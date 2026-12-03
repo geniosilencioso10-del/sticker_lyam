@@ -87,7 +87,7 @@
     .cat-chip {
       border: 1px solid #283047;
       background: #151a28;
-      color: #d8dfF7;
+      color: #d8dff7;
       padding: 8px 14px;
       border-radius: 999px;
       font-size: 13px;
@@ -283,4 +283,29 @@
 
         <div class="editor-controls">
           <input type="text" id="textoSticker" placeholder="Texto no sticker..." />
-          <input type="color
+          <input type="color" id="corTexto" value="#ffffff" />
+          <button type="button" class="btn-tool" onclick="adicionarTexto()">+ Texto</button>
+        </div>
+
+        <div class="editor-controls">
+          <button type="button" class="btn-tool" onclick="ativarBorracha()">Borracha</button>
+          <button type="button" class="btn-tool" onclick="aplicarBordaBranca()">Borda</button>
+          <button type="button" class="btn-tool" onclick="limparCanvas()">Limpar</button>
+          <button type="button" class="btn-tool" onclick="baixarStickerWebP()">Baixar .WEBP</button>
+          <button type="button" class="btn-generate" onclick="salvarNoMeuPack()">Salvar no Pack</button>
+        </div>
+
+        <div id="grid-meu-pack" class="pack-stickers-row"></div>
+
+        <div style="margin-top: 12px;">
+          <button type="button" class="btn-whatsapp-send" onclick="enviarParaWhatsApp()">Enviar Pack para WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Desenvolvido com tecnologia Web • Made By Lyam</div>
+  </div>
+
+  <script src="script.js?v=20261203"></script>
+</body>
+</html>
