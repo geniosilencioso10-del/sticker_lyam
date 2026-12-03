@@ -6,16 +6,16 @@ const TOTAL_PACKS_CATALOGO = 1000; // 1.000 packs x 30 stickers = 30.000 sticker
 const STICKERS_POR_PACK = 30;
 
 const colecoesTematicas = [
-  { base: "Anime Reações & Expressões", categoria: "estatico", tag: "smile" },
-  { base: "Waifus & Personagens Clássicos", categoria: "anime", tag: "waifu" },
-  { base: "Nekos & Estilo Kawaii", categoria: "anime", tag: "neko" },
-  { base: "Ação, Impacto & Lutas", categoria: "animado", tag: "kick" },
-  { base: "Golpes & Energia Máxima", categoria: "animado", tag: "punch" },
-  { base: "Abraços & Momentos Reais", categoria: "anime", tag: "hug" },
-  { base: "Tristeza, Chuva & Drama", categoria: "estatico", tag: "cry" },
-  { base: "Risadas & Zueira Pesada", categoria: "animado", tag: "laugh" },
-  { base: "Dança, Ritmo & Vibe", categoria: "animado", tag: "dance" },
-  { base: "Charme, Piscada & Atitude", categoria: "estatico", tag: "wink" }
+  { base: "Anime Reações & Expressões", categoria: "estatico", tag: "smile", nekosCat: "smile" },
+  { base: "Waifus & Personagens Clássicos", categoria: "anime", tag: "waifu", nekosCat: "waifu" },
+  { base: "Nekos & Estilo Kawaii", categoria: "anime", tag: "neko", nekosCat: "neko" },
+  { base: "Ação, Impacto & Lutas", categoria: "animado", tag: "kick", nekosCat: "kick" },
+  { base: "Golpes & Energia Máxima", categoria: "animado", tag: "punch", nekosCat: "punch" },
+  { base: "Abraços & Momentos Reais", categoria: "anime", tag: "hug", nekosCat: "hug" },
+  { base: "Tristeza, Chuva & Drama", categoria: "estatico", tag: "cry", nekosCat: "cry" },
+  { base: "Risadas & Zueira Pesada", categoria: "animado", tag: "laugh", nekosCat: "laugh" },
+  { base: "Dança, Ritmo & Vibe", categoria: "animado", tag: "dance", nekosCat: "dance" },
+  { base: "Charme, Piscada & Atitude", categoria: "estatico", tag: "wink", nekosCat: "wink" }
 ];
 
 const sonsVirais = [
@@ -37,7 +37,7 @@ let somAnexadoBase64 = null;
 let modoBorracha = false;
 
 const canvas = document.getElementById("stickerCanvas");
-const ctx = canvas.getContext("2d");
+const ctx = canvas ? canvas.getContext("2d") : null;
 
 window.onload = async () => {
   configurarDesenho();
@@ -45,34 +45,61 @@ window.onload = async () => {
   await renderizarPackAtual();
 };
 
+function obterContentorPrincipal() {
+  return (
+    document.getElementById("aba-explorar") ||
+    document.querySelector(".container") ||
+    document.body
+  );
+}
+
+function obterContentorPacks() {
+  let el = document.getElementById("lista-packs");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "lista-packs";
+    obterContentorPrincipal().appendChild(el);
+  }
+  return el;
+}
+
 function prepararInterface() {
-  const abaExplorar = document.getElementById("aba-explorar");
+  const base = obterContentorPrincipal();
+  const lista = obterContentorPacks();
 
-  const statsBar = document.createElement("div");
-  statsBar.className = "stats-bar";
-  statsBar.innerHTML = `
-    <span>Acervo: <strong>30.000</strong> stickers</span>
-    <span><strong>1.000</strong> packs (30/pack)</span>
-  `;
+  if (!document.getElementById("statsBarLyam")) {
+    const statsBar = document.createElement("div");
+    statsBar.id = "statsBarLyam";
+    statsBar.className = "stats-bar";
+    statsBar.innerHTML = `
+      <span>Acervo: <strong>30.000</strong> stickers</span>
+      <span><strong>1.000</strong> packs (30/pack)</span>
+    `;
+    base.insertBefore(statsBar, base.firstChild);
+  }
 
-  const searchRow = document.createElement("div");
-  searchRow.className = "search-row";
-  searchRow.innerHTML = `
-    <input type="text" id="buscaPackInput" placeholder="Tema (ex: Naruto, Susto, Meme)...">
-    <button class="btn-generate" onclick="gerarPackPorTema()">+ Pack 30</button>
-  `;
+  if (!document.getElementById("searchRowLyam")) {
+    const searchRow = document.createElement("div");
+    searchRow.id = "searchRowLyam";
+    searchRow.className = "search-row";
+    searchRow.innerHTML = `
+      <input type="text" id="buscaPackInput" placeholder="Tema (ex: Naruto, Susto, Meme)...">
+      <button class="btn-generate" onclick="gerarPackPorTema()">+ Pack 30</button>
+    `;
+    base.insertBefore(searchRow, lista);
+  }
 
-  const pagerBar = document.createElement("div");
-  pagerBar.className = "pager-bar";
-  pagerBar.innerHTML = `
-    <button class="btn-nav" onclick="mudarPack(-1)">⬅️ Anterior</button>
-    <div class="pager-info" id="indicadorPack">Pack 1 / 1000</div>
-    <button class="btn-nav" onclick="mudarPack(1)">Próximo ➡️</button>
-  `;
-
-  abaExplorar.insertBefore(statsBar, abaExplorar.firstChild);
-  abaExplorar.insertBefore(searchRow, statsBar.nextSibling);
-  abaExplorar.insertBefore(pagerBar, document.getElementById("lista-packs"));
+  if (!document.getElementById("pagerBarLyam")) {
+    const pagerBar = document.createElement("div");
+    pagerBar.id = "pagerBarLyam";
+    pagerBar.className = "pager-bar";
+    pagerBar.innerHTML = `
+      <button class="btn-nav" onclick="mudarPack(-1)">⬅️ Anterior</button>
+      <div class="pager-info" id="indicadorPack">Pack 1 / 1000</div>
+      <button class="btn-nav" onclick="mudarPack(1)">Próximo ➡️</button>
+    `;
+    base.insertBefore(pagerBar, lista);
+  }
 }
 
 function criarFallbackSvg(indice, tituloPack = "LYAM") {
@@ -104,52 +131,50 @@ function criarFallbackSvg(indice, tituloPack = "LYAM") {
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
-async function garantirPoolTag(tag, tituloPack = "LYAM", forcarAtualizacao = false) {
-  if (!forcarAtualizacao && poolImagensPorTag[tag] && poolImagensPorTag[tag].length >= 20) {
-    return poolImagensPorTag[tag];
+async function garantirPoolTag(temaObj, forcarAtualizacao = false) {
+  const chave = temaObj.tag;
+  if (!forcarAtualizacao && poolImagensPorTag[chave] && poolImagensPorTag[chave].length >= 20) {
+    return poolImagensPorTag[chave];
   }
 
   let acumuladas = [];
 
-  for (let i = 0; i < 6; i++) {
-    try {
-      const resp = await fetch(`https://api.waifu.pics/sfw/${tag}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.url && !acumuladas.includes(data.url)) {
-          acumuladas.push(data.url);
-        }
+  // Fonte 1: nekos.best (retorna várias imagens num único pedido GET)
+  try {
+    const respNekos = await fetch(`https://nekos.best/api/v2/${temaObj.nekosCat}?amount=20`);
+    if (respNekos.ok) {
+      const dataNekos = await respNekos.json();
+      if (dataNekos && Array.isArray(dataNekos.results)) {
+        dataNekos.results.forEach(item => {
+          if (item.url && !acumuladas.includes(item.url)) {
+            acumuladas.push(item.url);
+          }
+        });
       }
-    } catch (_) {
-      // Ignora falha pontual de rede
     }
-  }
+  } catch (_) {}
 
+  // Fonte 2: waifu.pics (GET simples)
   if (acumuladas.length < 10) {
-    try {
-      const respMany = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ exclude: [] })
-      });
-      if (respMany.ok) {
-        const jsonMany = await respMany.json();
-        if (Array.isArray(jsonMany.files)) {
-          jsonMany.files.forEach(url => {
-            if (!acumuladas.includes(url)) acumuladas.push(url);
-          });
+    for (let i = 0; i < 6; i++) {
+      try {
+        const respWaifu = await fetch(`https://api.waifu.pics/sfw/${temaObj.tag}`);
+        if (respWaifu.ok) {
+          const dataWaifu = await respWaifu.json();
+          if (dataWaifu && dataWaifu.url && !acumuladas.includes(dataWaifu.url)) {
+            acumuladas.push(dataWaifu.url);
+          }
         }
-      }
-    } catch (_) {
-      // Ignora falha pontual de rede
+      } catch (_) {}
     }
   }
 
+  // Completa com cartões estilizados Made By Lyam caso falte imagem
   for (let i = 0; i < 30; i++) {
-    acumuladas.push(criarFallbackSvg(i, tituloPack));
+    acumuladas.push(criarFallbackSvg(i, temaObj.base));
   }
 
-  poolImagensPorTag[tag] = acumuladas;
+  poolImagensPorTag[chave] = acumuladas;
   return acumuladas;
 }
 
@@ -164,13 +189,13 @@ function obterDefinicaoPack(indiceGlobal) {
     titulo: `${tema.base} • Vol. ${volume}`,
     autor: "Made By Lyam",
     categoria: comSom ? "som" : tema.categoria,
-    tag: tema.tag,
+    temaObj: tema,
     comSom
   };
 }
 
 async function renderizarPackAtual(forcarAtualizacao = false) {
-  const listaContainer = document.getElementById("lista-packs");
+  const listaContainer = obterContentorPacks();
   listaContainer.innerHTML = `<div class="pack-card"><div class="pack-meta">Carregando 1 pack de 30 stickers...</div></div>`;
 
   let packInfo;
@@ -192,7 +217,7 @@ async function renderizarPackAtual(forcarAtualizacao = false) {
     packInfo = candidato;
   }
 
-  const pool = await garantirPoolTag(packInfo.tag, packInfo.titulo, forcarAtualizacao);
+  const pool = await garantirPoolTag(packInfo.temaObj, forcarAtualizacao);
   const stickers30 = [];
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
     const imgUrl = pool[(packInfo.indiceGlobal * 3 + i) % pool.length];
@@ -245,7 +270,7 @@ async function mudarPack(delta) {
 
 async function filtrarPacks(cat, btn) {
   document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
-  btn.classList.add("active");
+  if (btn) btn.classList.add("active");
   categoriaAtiva = cat;
   indicePackAtual = 0;
   await renderizarPackAtual();
@@ -253,6 +278,7 @@ async function filtrarPacks(cat, btn) {
 
 async function gerarPackPorTema() {
   const input = document.getElementById("buscaPackInput");
+  if (!input) return;
   const termo = input.value.trim();
   if (!termo) return;
 
@@ -263,7 +289,7 @@ async function gerarPackPorTema() {
     titulo: `${termo} (30 Stickers)`,
     autor: "Made By Lyam",
     categoria: temaBase.categoria,
-    tag: temaBase.tag,
+    temaObj: temaBase,
     comSom: false
   }];
 
@@ -295,42 +321,51 @@ function exportarPackAtual() {
 
 function mudarAba(aba) {
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById("aba-explorar").classList.add("hidden-section");
-  document.getElementById("aba-criar").classList.add("hidden-section");
+  const exp = document.getElementById("aba-explorar");
+  const cri = document.getElementById("aba-criar");
+  if (exp) exp.classList.add("hidden-section");
+  if (cri) cri.classList.add("hidden-section");
 
   if (aba === "explorar") {
-    document.querySelectorAll(".tab-btn")[0].classList.add("active");
-    document.getElementById("aba-explorar").classList.remove("hidden-section");
+    if (document.querySelectorAll(".tab-btn")[0]) document.querySelectorAll(".tab-btn")[0].classList.add("active");
+    if (exp) exp.classList.remove("hidden-section");
   } else {
-    document.querySelectorAll(".tab-btn")[1].classList.add("active");
-    document.getElementById("aba-criar").classList.remove("hidden-section");
+    if (document.querySelectorAll(".tab-btn")[1]) document.querySelectorAll(".tab-btn")[1].classList.add("active");
+    if (cri) cri.classList.remove("hidden-section");
   }
 }
 
-document.getElementById("uploadImg").addEventListener("change", function(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(event) {
-    const img = new Image();
-    img.onload = function() {
-      ctx.clearRect(0, 0, 512, 512);
-      ctx.drawImage(img, 0, 0, 512, 512);
+const uploadImgEl = document.getElementById("uploadImg");
+if (uploadImgEl && ctx) {
+  uploadImgEl.addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      const img = new Image();
+      img.onload = function() {
+        ctx.clearRect(0, 0, 512, 512);
+        ctx.drawImage(img, 0, 0, 512, 512);
+      };
+      img.src = event.target.result;
     };
-    img.src = event.target.result;
-  };
-  reader.readAsDataURL(file);
-});
+    reader.readAsDataURL(file);
+  });
+}
 
-document.getElementById("uploadSom").addEventListener("change", function(e) {
-  const file = e.target.files[0];
-  if (!file) { somAnexadoBase64 = null; return; }
-  const reader = new FileReader();
-  reader.onload = function(event) { somAnexadoBase64 = event.target.result; };
-  reader.readAsDataURL(file);
-});
+const uploadSomEl = document.getElementById("uploadSom");
+if (uploadSomEl) {
+  uploadSomEl.addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) { somAnexadoBase64 = null; return; }
+    const reader = new FileReader();
+    reader.onload = function(event) { somAnexadoBase64 = event.target.result; };
+    reader.readAsDataURL(file);
+  });
+}
 
 function adicionarTexto() {
+  if (!ctx) return;
   const texto = document.getElementById("textoSticker").value;
   const cor = document.getElementById("corTexto").value;
   if (!texto) return;
@@ -349,6 +384,7 @@ function ativarBorracha() {
 }
 
 function configurarDesenho() {
+  if (!canvas || !ctx) return;
   let apagando = false;
   canvas.addEventListener("touchstart", () => { if (modoBorracha) apagando = true; });
   canvas.addEventListener("touchend", () => { apagando = false; });
@@ -368,16 +404,19 @@ function configurarDesenho() {
 }
 
 function aplicarBordaBranca() {
+  if (!ctx) return;
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 14;
   ctx.strokeRect(10, 10, 492, 492);
 }
 
 function limparCanvas() {
+  if (!ctx) return;
   ctx.clearRect(0, 0, 512, 512);
 }
 
 function baixarStickerWebP() {
+  if (!canvas) return;
   const link = document.createElement("a");
   link.download = "sticker-made-by-lyam.webp";
   link.href = canvas.toDataURL("image/webp", 0.85);
@@ -385,6 +424,7 @@ function baixarStickerWebP() {
 }
 
 function salvarNoMeuPack() {
+  if (!canvas) return;
   if (meuPack.length >= 30) {
     alert("Limite máximo de 30 stickers por pack atingido!");
     return;
@@ -392,19 +432,22 @@ function salvarNoMeuPack() {
   const webpData = canvas.toDataURL("image/webp", 0.85);
   meuPack.push({ img: webpData, som: somAnexadoBase64 });
   somAnexadoBase64 = null;
-  document.getElementById("uploadSom").value = "";
+  if (document.getElementById("uploadSom")) document.getElementById("uploadSom").value = "";
   atualizarGridMeuPack();
 }
 
 function atualizarGridMeuPack() {
-  document.getElementById("contador-stickers").innerText = meuPack.length;
+  const cont = document.getElementById("contador-stickers");
   const grid = document.getElementById("grid-meu-pack");
-  grid.innerHTML = meuPack.map((item, index) => `
-    <div class="sticker-box" onclick="tocarSomMeuPack(${index})">
-      <img src="${item.img}">
-      ${item.som ? '<span class="sound-indicator">🔊</span>' : ''}
-    </div>
-  `).join("");
+  if (cont) cont.innerText = meuPack.length;
+  if (grid) {
+    grid.innerHTML = meuPack.map((item, index) => `
+      <div class="sticker-box" onclick="tocarSomMeuPack(${index})">
+        <img src="${item.img}">
+        ${item.som ? '<span class="sound-indicator">🔊</span>' : ''}
+      </div>
+    `).join("");
+  }
 }
 
 function tocarSomMeuPack(index) {
