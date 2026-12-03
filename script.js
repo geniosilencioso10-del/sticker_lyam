@@ -124,8 +124,8 @@ function criarFallbackSvg(indice, tituloPack, idPackNum) {
     ["#00e5ff", "#2979ff"]
   ];
   const par = gradientes[(indice + (idPackNum || 0)) % gradientes.length];
-  const etiqueta = String(tituloPack || "LYAM").replace(/[<>&"']/g, "").slice(0, 12);
   const gid = "g" + indice + "_" + (idPackNum || 0);
+  const rotacao = ((indice * 37) + (idPackNum || 0) * 19) % 360;
 
   const svg =
     "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'>" +
@@ -134,11 +134,11 @@ function criarFallbackSvg(indice, tituloPack, idPackNum) {
     "<stop offset='100%' stop-color='" + par[1] + "'/>" +
     "</linearGradient></defs>" +
     "<rect width='256' height='256' rx='36' fill='#141926'/>" +
-    "<rect x='14' y='14' width='228' height='228' rx='28' fill='none' stroke='url(#" + gid + ")' stroke-width='4'/>" +
-    "<circle cx='128' cy='102' r='44' fill='url(#" + gid + ")' opacity='0.9'/>" +
-    "<text x='128' y='112' font-size='26' font-weight='bold' font-family='sans-serif' fill='#ffffff' text-anchor='middle'>#" + (indice + 1) + "</text>" +
-    "<text x='128' y='184' font-size='18' font-weight='bold' font-family='sans-serif' fill='#f5f7ff' text-anchor='middle'>" + etiqueta + "</text>" +
-    "<text x='128' y='212' font-size='13' font-family='sans-serif' fill='#9aa3ba' text-anchor='middle'>Made By Lyam</text>" +
+    "<rect x='16' y='16' width='224' height='224' rx='28' fill='none' stroke='url(#" + gid + ")' stroke-width='5'/>" +
+    "<g transform='translate(128,128) rotate(" + rotacao + ")'>" +
+    "<polygon points='0,-54 47,-27 47,27 0,54 -47,27 -47,-27' fill='url(#" + gid + ")' opacity='0.9'/>" +
+    "<circle cx='0' cy='0' r='18' fill='#141926'/>" +
+    "</g>" +
     "</svg>";
 
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
@@ -309,7 +309,7 @@ function renderizarPackAtual() {
 
     const img = document.createElement("img");
     const fallback = criarFallbackSvg(idx, packInfo.titulo, packInfo.indiceGlobal);
-    img.alt = "Sticker " + (idx + 1);
+    img.alt = "";
     img.src = st.img || fallback;
     img.style.width = "100%";
     img.style.height = "auto";
