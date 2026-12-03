@@ -1,103 +1,286 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sticker Studio | Made By Lyam</title>
-  <link rel="stylesheet" href="style.css">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StickerStudio • Made By Lyam</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0d1018;
+      color: #f5f7ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-author {
+      background: #6c47ff;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tabs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      border: 1px solid #262d42;
+      background: #171c2b;
+      color: #e6ebff;
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #00d96c;
+      color: #08130c;
+      border-color: #00d96c;
+    }
+
+    .cats-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+
+    .cat-chip {
+      border: 1px solid #283047;
+      background: #151a28;
+      color: #d8dfF7;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .cat-chip.active {
+      background: #6c47ff;
+      border-color: #6c47ff;
+      color: #ffffff;
+    }
+
+    .stats-bar,
+    .search-row,
+    .pager-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #151a28;
+      border: 1px solid #252c40;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .search-row input {
+      flex: 1;
+      min-width: 0;
+      background: #0d1018;
+      border: 1px solid #2c3550;
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+    }
+
+    .btn-generate,
+    .btn-nav,
+    .btn-tool,
+    .btn-whatsapp-send {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      background: #2b3450;
+    }
+
+    .btn-generate {
+      background: #6c47ff;
+    }
+
+    .btn-whatsapp-send {
+      background: #00c853;
+      color: #07130b;
+    }
+
+    .pager-info {
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .pack-card {
+      background: #151a28;
+      border: 1px solid #252c40;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .pack-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pack-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .pack-meta {
+      font-size: 12px;
+      color: #9aa4bf;
+      margin-top: 2px;
+    }
+
+    .pack-stickers-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .sticker-box {
+      background: #0f131f;
+      border: 1px solid #232a3d;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .sticker-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hidden-section {
+      display: none !important;
+    }
+
+    .canvas-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 12px 0;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 1 / 1;
+      background: #141926;
+      border: 1px solid #2b3450;
+      border-radius: 14px;
+      touch-action: none;
+    }
+
+    .editor-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #8c96b2;
+      padding: 18px 8px 28px;
+    }
+  </style>
 </head>
 <body>
-
-  <!-- Cabeçalho -->
-  <header class="glass-header">
-    <div class="logo-area">
-      <h1>Sticker<span>Studio</span></h1>
-      <span class="badge-lyam">Made By Lyam</span>
-    </div>
-    <nav class="tabs">
-      <button class="tab-btn active" onclick="mudarAba('explorar')">📦 Packs Prontos</button>
-      <button class="tab-btn" onclick="mudarAba('criar')">🎨 Criar Sticker</button>
-    </nav>
-  </header>
-
-  <!-- ABA 1: EXPLORAR PACKS -->
-  <main id="aba-explorar" class="container active-section">
-    
-    <!-- Filtros de Categoria -->
-    <div class="categorias">
-      <button class="cat-chip active" onclick="filtrarPacks('todos', this)">Todos</button>
-      <button class="cat-chip" onclick="filtrarPacks('estatico', this)">🖼️ Estáticos</button>
-      <button class="cat-chip" onclick="filtrarPacks('animado', this)">⚡ Animados</button>
-      <button class="cat-chip" onclick="filtrarPacks('som', this)">🔊 Com Som</button>
-      <button class="cat-chip" onclick="filtrarPacks('anime', this)">🔥 Anime & Geek</button>
+  <div class="container">
+    <div class="header">
+      <div class="brand-title">StickerStudio</div>
+      <div class="badge-author">Made By Lyam</div>
     </div>
 
-    <!-- Lista de Packs -->
-    <div id="lista-packs" class="packs-grid"></div>
-  </main>
+    <div class="tabs-row">
+      <button type="button" class="tab-btn active" onclick="mudarAba('explorar')">📦 Packs Prontos</button>
+      <button type="button" class="tab-btn" onclick="mudarAba('criar')">🎨 Criar Sticker</button>
+    </div>
 
-  <!-- ABA 2: CRIADOR DE STICKERS PRÓPRIOS -->
-  <main id="aba-criar" class="container hidden-section">
-    <div class="creator-card">
-      <h2>Crie seu Próprio Sticker</h2>
-      <p class="subtitle">Formato automático 512x512 WebP para WhatsApp</p>
-
-      <!-- Área de Desenho / Preview -->
-      <div class="canvas-wrapper">
-        <canvas id="stickerCanvas" width="512" height="512"></canvas>
+    <div id="aba-explorar">
+      <div class="cats-row">
+        <button type="button" class="cat-chip active" onclick="filtrarPacks('todos', this)">Todos</button>
+        <button type="button" class="cat-chip" onclick="filtrarPacks('estatico', this)">🖼️ Estáticos</button>
+        <button type="button" class="cat-chip" onclick="filtrarPacks('animado', this)">⚡ Animados</button>
+        <button type="button" class="cat-chip" onclick="filtrarPacks('anime', this)">✨ Anime</button>
       </div>
 
-      <!-- Ferramentas -->
-      <div class="tools-panel">
-        <label class="btn-upload">
-          📁 Escolher Foto / GIF
-          <input type="file" id="uploadImg" accept="image/*" hidden>
-        </label>
-
-        <div class="input-group">
-          <input type="text" id="textoSticker" placeholder="Digite um texto para o sticker...">
-          <input type="color" id="corTexto" value="#ffffff" title="Cor do Texto">
-          <button class="btn-action" onclick="adicionarTexto()">+ Texto</button>
-        </div>
-
-        <div class="tools-row">
-          <button class="btn-tool" onclick="ativarBorracha()">🧽 Borracha</button>
-          <button class="btn-tool" onclick="aplicarBordaBranca()">⬜ Borda Branca</button>
-          <button class="btn-tool danger" onclick="limparCanvas()">🗑️ Limpar</button>
-        </div>
-
-        <!-- Opção de adicionar som ao sticker -->
-        <div class="sound-attach">
-          <label>🔊 Anexar Áudio (Opcional - MP3):</label>
-          <input type="file" id="uploadSom" accept="audio/*">
-        </div>
-
-        <div class="export-actions">
-          <button class="btn-whatsapp" onclick="baixarStickerWebP()">⬇️ Baixar Sticker (.WebP)</button>
-          <button class="btn-pack-add" onclick="salvarNoMeuPack()">➕ Salvar no Meu Pack</button>
-        </div>
-      </div>
+      <div id="lista-packs"></div>
     </div>
 
-    <!-- Meu Pack Personalizado -->
-    <div class="my-pack-section">
-      <div class="pack-header">
-        <div>
-          <h3>Meu Pack Personalizado</h3>
-          <span class="author-tag">Made By Lyam • <span id="contador-stickers">0</span>/30 stickers</span>
+    <div id="aba-criar" class="hidden-section">
+      <div class="pack-card">
+        <div class="pack-title">Criar Sticker (<span id="contador-stickers">0</span>/30)</div>
+
+        <div class="canvas-wrap">
+          <canvas id="stickerCanvas" width="512" height="512"></canvas>
         </div>
-        <button class="btn-whatsapp-send" onclick="enviarParaWhatsApp()">📲 Enviar Pack ao WhatsApp</button>
-      </div>
-      <div id="grid-meu-pack" class="mini-stickers-grid"></div>
-    </div>
-  </main>
 
-  <footer class="footer-lyam">
-    <p>Desenvolvido com tecnologia Web • <strong>Made By Lyam</strong></p>
-  </footer>
+        <div class="editor-controls">
+          <input type="file" id="uploadImg" accept="image/*" />
+          <input type="file" id="uploadSom" accept="audio/*" />
+        </div>
 
-  <script src="script.js"></script>
-</body>
-</html>
-
+        <div class="editor-controls">
+          <input type="text" id="textoSticker" placeholder="Texto no sticker..." />
+          <input type="color
