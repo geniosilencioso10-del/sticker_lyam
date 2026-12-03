@@ -1,5 +1,9 @@
-const TOTAL_PACKS_CATALOGO = 1000;
-const STICKERS_POR_PACK = 30;
+// ============================================================
+// CATÁLOGO DE 30.000 PACKS (30 STICKERS POR PACK) - FIXO E ESTÁVEL
+// ============================================================
+
+const TOTAL_PACKS_CATALOGO = 30000; // 30.000 packs no catálogo
+const STICKERS_POR_PACK = 30;       // 30 stickers por pack
 
 const colecoesTematicas = [
   { base: "Anime Reações & Expressões", categoria: "estatico", tag: "smile", nekosCat: "smile" },
@@ -61,7 +65,7 @@ function prepararInterface() {
     statsBar.id = "statsBarLyam";
     statsBar.className = "stats-bar";
     statsBar.innerHTML =
-      "<span>Acervo: <strong>30.000</strong> stickers</span><span><strong>1.000</strong> packs (30/pack)</span>";
+      "<span>Catálogo: <strong>30.000</strong> packs</span><span><strong>30</strong> stickers / pack</span>";
     base.insertBefore(statsBar, base.firstChild);
   }
 
@@ -79,7 +83,7 @@ function prepararInterface() {
     pagerBar.id = "pagerBarLyam";
     pagerBar.className = "pager-bar";
     pagerBar.innerHTML =
-      '<button class="btn-nav" onclick="mudarPack(-1)">⬅️ Anterior</button><div class="pager-info" id="indicadorPack">Pack 1 / 1000</div><button class="btn-nav" onclick="mudarPack(1)">Próximo ➡️</button>';
+      '<button class="btn-nav" onclick="mudarPack(-1)">⬅️ Anterior</button><div class="pager-info" id="indicadorPack">Pack 1 / 30000</div><button class="btn-nav" onclick="mudarPack(1)">Próximo ➡️</button>';
     base.insertBefore(pagerBar, lista);
   }
 }
@@ -120,33 +124,36 @@ function montarPoolBase(temaObj, idPackNum) {
   return lista;
 }
 
-async function atualizarPoolComApi(temaObj, packInfo) {
+async function preencherPoolEmSegundoPlano(temaObj) {
   const chave = temaObj.tag;
-  let reais = [];
+  if (poolImagensPorTag[chave] && poolImagensPorTag[chave]._apiPronta) return;
+  if (!poolImagensPorTag[chave]) {
+    poolImagensPorTag[chave] = montarPoolBase(temaObj, 0);
+  }
+  poolImagensPorTag[chave]._apiPronta = true;
 
   try {
     const respNekos = await fetch("https://nekos.best/api/v2/" + temaObj.nekosCat + "?amount=20");
     if (respNekos.ok) {
       const dataNekos = await respNekos.json();
       if (dataNekos && Array.isArray(dataNekos.results)) {
+        const urls = [];
         dataNekos.results.forEach(function (item) {
-          if (item && item.url && reais.indexOf(item.url) === -1) {
-            reais.push(item.url);
+          if (item && item.url && urls.indexOf(item.url) === -1) {
+            urls.push(item.url);
           }
         });
+        if (urls.length > 0) {
+          const completo = [];
+          for (let i = 0; i < STICKERS_POR_PACK; i++) {
+            completo.push(urls[i % urls.length]);
+          }
+          completo._apiPronta = true;
+          poolImagensPorTag[chave] = completo;
+        }
       }
     }
   } catch (_) {}
-
-  if (reais.length > 0) {
-    const completo = [];
-    for (let i = 0; i < STICKERS_POR_PACK; i++) {
-      completo.push(reais[i % reais.length]);
-    }
-    poolImagensPorTag[chave] = completo;
-    delete cachePacksFixos[packInfo.id];
-    renderizarPackAtual(false);
-  }
 }
 
 function obterDefinicaoPack(indiceGlobal) {
@@ -155,7 +162,7 @@ function obterDefinicaoPack(indiceGlobal) {
   return {
     id: "pack_" + indiceGlobal,
     indiceGlobal: indiceGlobal,
-    titulo: tema.base + " • Vol. " + volume,
+    titulo: tema.base + " • Pack #" + (indiceGlobal + 1) + " (Vol. " + volume + ")",
     autor: "Made By Lyam",
     categoria: tema.categoria,
     temaObj: tema
@@ -164,7 +171,7 @@ function obterDefinicaoPack(indiceGlobal) {
 
 function construirStickersFixosPack(packInfo, pool) {
   const stickers30 = [];
-  const baseOffset = (packInfo.indiceGlobal * STICKERS_POR_PACK) % pool.length;
+  const baseOffset = (packInfo.indiceGlobal * 7) % pool.length;
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
     stickers30.push({
       slot: i + 1,
@@ -175,7 +182,7 @@ function construirStickersFixosPack(packInfo, pool) {
   return stickers30;
 }
 
-function renderizarPackAtual(forcarApi) {
+function renderizarPackAtual(forcarRecarregarApi) {
   const listaContainer = obterContentorPacks();
 
   let packInfo;
@@ -187,7 +194,7 @@ function renderizarPackAtual(forcarApi) {
 
     if (categoriaAtiva !== "todos") {
       let tentativas = 0;
-      while (candidato.categoria !== categoriaAtiva && tentativas < TOTAL_PACKS_CATALOGO) {
+      while (candidato.categoria !== categoriaAtiva && tentativas < 200) {
         passo = (passo + 1) % TOTAL_PACKS_CATALOGO;
         candidato = obterDefinicaoPack(passo);
         tentativas++;
@@ -198,14 +205,16 @@ function renderizarPackAtual(forcarApi) {
   }
 
   const chave = packInfo.temaObj.tag;
+  if (forcarRecarregarApi && poolImagensPorTag[chave]) {
+    poolImagensPorTag[chave]._apiPronta = false;
+    delete cachePacksFixos[packInfo.id];
+  }
+
   if (!poolImagensPorTag[chave]) {
     poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
   }
 
-  if (forcarApi || !poolImagensPorTag[chave]._apiTentada) {
-    poolImagensPorTag[chave]._apiTentada = true;
-    atualizarPoolComApi(packInfo.temaObj, packInfo);
-  }
+  preencherPoolEmSegundoPlano(packInfo.temaObj);
 
   if (!cachePacksFixos[packInfo.id]) {
     cachePacksFixos[packInfo.id] = construirStickersFixosPack(packInfo, poolImagensPorTag[chave]);
@@ -277,7 +286,7 @@ function gerarPackPorTema() {
   packsCustomizados = [
     {
       id: "custom_" + Date.now(),
-      indiceGlobal: Math.floor(Math.random() * 900),
+      indiceGlobal: Math.floor(Math.random() * TOTAL_PACKS_CATALOGO),
       titulo: termo + " (30 Stickers)",
       autor: "Made By Lyam",
       categoria: temaBase.categoria,
