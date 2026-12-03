@@ -20,7 +20,7 @@ let packsCustomizados = [];
 let categoriaAtiva = "todos";
 let indicePackAtual = 0;
 let packAtualEmExibicao = null;
-let statusApiTexto = "Cartões locais ativos";
+let statusApiTexto = "Catálogo local ativo";
 
 let meuPack = [];
 let somAnexadoBase64 = null;
@@ -492,3 +492,61 @@ function baixarStickerWebP() {
   const link = document.createElement("a");
   link.download = "sticker-made-by-lyam.webp";
   link.href = canvas.toDataURL("image/webp", 0.85);
+  link.click();
+}
+
+function salvarNoMeuPack() {
+  if (!canvas) return;
+  if (meuPack.length >= 30) {
+    alert("Limite máximo de 30 stickers por pack atingido!");
+    return;
+  }
+  const webpData = canvas.toDataURL("image/webp", 0.85);
+  meuPack.push({ img: webpData, som: somAnexadoBase64 });
+  somAnexadoBase64 = null;
+  if (document.getElementById("uploadSom")) document.getElementById("uploadSom").value = "";
+  atualizarGridMeuPack();
+}
+
+function atualizarGridMeuPack() {
+  const cont = document.getElementById("contador-stickers");
+  const grid = document.getElementById("grid-meu-pack");
+  if (cont) cont.innerText = meuPack.length;
+  if (grid) {
+    grid.innerHTML = meuPack
+      .map(function (item, index) {
+        return (
+          '<div class="sticker-box" onclick="tocarSomMeuPack(' + index + ')">' +
+          '<img src="' + item.img + '">' +
+          (item.som ? '<span class="sound-indicator">🔊</span>' : "") +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+}
+
+function tocarSomMeuPack(index) {
+  const item = meuPack[index];
+  if (item && item.som) new Audio(item.som).play();
+}
+
+function enviarParaWhatsApp() {
+  if (meuPack.length < 3) {
+    alert("O WhatsApp exige no mínimo 3 stickers no pack. Crie mais " + (3 - meuPack.length) + "!");
+    return;
+  }
+  const payload = JSON.stringify({
+    packName: "Meu Pack Personalizado",
+    author: "Made By Lyam",
+    stickers: meuPack
+  });
+  if (window.AndroidBridge && window.AndroidBridge.enviarPackWhatsApp) {
+    window.AndroidBridge.enviarPackWhatsApp(payload);
+  } else {
+    alert("Pack 'Made By Lyam' pronto para envio no App!");
+  }
+}
+
+prepararInterface();
+renderizarPackAtual();
