@@ -20,7 +20,8 @@ let packsCustomizados = [];
 let categoriaAtiva = "todos";
 let indicePackAtual = 0;
 let packAtualEmExibicao = null;
-let statusApiTexto = "Catálogo local ativo";
+let statusApiTexto = "Carregando stickers reais...";
+let buscandoApi = false;
 
 let meuPack = [];
 let somAnexadoBase64 = null;
@@ -152,6 +153,45 @@ function montarPoolBase(temaObj, idPackNum) {
   return lista;
 }
 
+async function carregarImagensReaisDaApi(tag, nekosCat) {
+  if (!nekosCat || typeof fetch !== "function") return;
+  try {
+    const resp = await fetch("https://nekos.best/api/v2/" + encodeURIComponent(nekosCat) + "?amount=20");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (!data || !Array.isArray(data.results)) return;
+
+    const urls = data.results
+      .map(function (item) {
+        return item && item.url ? item.url : null;
+      })
+      .filter(function (u) {
+        return typeof u === "string" && u.startsWith("http");
+      });
+
+    if (urls.length > 0) {
+      poolImagensPorTag[tag] = urls;
+      cachePacksFixos = {};
+      statusApiTexto = "Stickers reais carregados";
+      renderizarPackAtual();
+    }
+  } catch (e) {
+    statusApiTexto = "Sem conexão com API (reserva ativa)";
+  }
+}
+
+async function iniciarCatalogoReal() {
+  if (buscandoApi) return;
+  buscandoApi = true;
+
+  for (let i = 0; i < colecoesTematicas.length; i++) {
+    const item = colecoesTematicas[i];
+    await carregarImagensReaisDaApi(item.tag, item.nekosCat);
+  }
+
+  buscandoApi = false;
+}
+
 function obterDefinicaoPack(indiceGlobal) {
   const tema = colecoesTematicas[indiceGlobal % colecoesTematicas.length];
   const volume = Math.floor(indiceGlobal / colecoesTematicas.length) + 1;
@@ -179,7 +219,11 @@ function montarPoolCombinado(packInfo) {
   });
 
   const poolTema = poolImagensPorTag[packInfo.temaObj.tag] || [];
-  const baseDisponivel = todasUrls.length > 0 ? todasUrls : poolTema;
+  const urlsReaisTema = poolTema.filter(function (u) {
+    return typeof u === "string" && u.indexOf("data:image/svg+xml") !== 0;
+  });
+
+  const baseDisponivel = urlsReaisTema.length > 0 ? urlsReaisTema : todasUrls;
 
   if (!baseDisponivel || baseDisponivel.length === 0) {
     return montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
@@ -226,6 +270,7 @@ function renderizarPackAtual() {
   const chave = packInfo.temaObj.tag;
   if (!poolImagensPorTag[chave]) {
     poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
+    carregarImagensReaisDaApi(chave, packInfo.temaObj.nekosCat);
   }
 
   if (!cachePacksFixos[packInfo.id]) {
@@ -277,6 +322,7 @@ function renderizarPackAtual() {
   btnReload.textContent = "🔄";
   btnReload.onclick = function () {
     delete cachePacksFixos[packInfo.id];
+    carregarImagensReaisDaApi(chave, packInfo.temaObj.nekosCat);
     renderizarPackAtual();
   };
 
@@ -312,7 +358,8 @@ function renderizarPackAtual() {
     img.alt = "";
     img.src = st.img || fallback;
     img.style.width = "100%";
-    img.style.height = "auto";
+    img.style.height = "100%";
+    img.style.objectFit = "cover";
     img.style.display = "block";
     img.onerror = function () {
       this.onerror = null;
@@ -550,3 +597,4 @@ function enviarParaWhatsApp() {
 
 prepararInterface();
 renderizarPackAtual();
+iniciarCatalogoReal();
