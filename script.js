@@ -75,35 +75,78 @@ function prepararInterface() {
   abaExplorar.insertBefore(pagerBar, document.getElementById("lista-packs"));
 }
 
-function criarFallbackSvg(indice) {
-  const cores = ["#7c4dff", "#00e676", "#3d5afe", "#ff6b6b", "#00bcd4"];
-  const cor = cores[indice % cores.length];
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' rx='24' fill='#191f30'/><circle cx='100' cy='84' r='40' fill='${cor}'/><text x='100' y='162' font-size='22' font-family='sans-serif' fill='#ffffff' text-anchor='middle'>#${indice + 1}</text></svg>`;
+function criarFallbackSvg(indice, tituloPack = "LYAM") {
+  const gradientes = [
+    ["#7c4dff", "#3d5afe"],
+    ["#00e676", "#00b0ff"],
+    ["#ff4081", "#7c4dff"],
+    ["#ff9100", "#ff3d00"],
+    ["#00e5ff", "#2979ff"]
+  ];
+  const par = gradientes[indice % gradientes.length];
+  const etiqueta = (tituloPack || "LYAM").replace(/[<>&"']/g, "").slice(0, 12);
+
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'>
+    <defs>
+      <linearGradient id='g${indice}' x1='0' y1='0' x2='1' y2='1'>
+        <stop offset='0%' stop-color='${par[0]}'/>
+        <stop offset='100%' stop-color='${par[1]}'/>
+      </linearGradient>
+    </defs>
+    <rect width='256' height='256' rx='36' fill='#141926'/>
+    <rect x='14' y='14' width='228' height='228' rx='28' fill='none' stroke='url(#g${indice})' stroke-width='4'/>
+    <circle cx='128' cy='102' r='44' fill='url(#g${indice})' opacity='0.9'/>
+    <text x='128' y='112' font-size='26' font-weight='bold' font-family='sans-serif' fill='#ffffff' text-anchor='middle'>#${indice + 1}</text>
+    <text x='128' y='184' font-size='18' font-weight='bold' font-family='sans-serif' fill='#f5f7ff' text-anchor='middle'>${etiqueta}</text>
+    <text x='128' y='212' font-size='13' font-family='sans-serif' fill='#9aa3ba' text-anchor='middle'>Made By Lyam</text>
+  </svg>`;
+
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
-async function garantirPoolTag(tag) {
-  if (poolImagensPorTag[tag] && poolImagensPorTag[tag].length >= 15) {
+async function garantirPoolTag(tag, tituloPack = "LYAM", forcarAtualizacao = false) {
+  if (!forcarAtualizacao && poolImagensPorTag[tag] && poolImagensPorTag[tag].length >= 20) {
     return poolImagensPorTag[tag];
   }
 
   let acumuladas = [];
-  try {
-    const resp = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ exclude: [] })
-    });
-    const json = await resp.json();
-    if (Array.isArray(json.files) && json.files.length > 0) {
-      acumuladas = json.files;
+
+  for (let i = 0; i < 6; i++) {
+    try {
+      const resp = await fetch(`https://api.waifu.pics/sfw/${tag}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.url && !acumuladas.includes(data.url)) {
+          acumuladas.push(data.url);
+        }
+      }
+    } catch (_) {
+      // Ignora falha pontual de rede
     }
-  } catch (_) {
-    // Usa fallback imediato se a rede demorar
+  }
+
+  if (acumuladas.length < 10) {
+    try {
+      const respMany = await fetch(`https://api.waifu.pics/many/sfw/${tag}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ exclude: [] })
+      });
+      if (respMany.ok) {
+        const jsonMany = await respMany.json();
+        if (Array.isArray(jsonMany.files)) {
+          jsonMany.files.forEach(url => {
+            if (!acumuladas.includes(url)) acumuladas.push(url);
+          });
+        }
+      }
+    } catch (_) {
+      // Ignora falha pontual de rede
+    }
   }
 
   for (let i = 0; i < 30; i++) {
-    acumuladas.push(criarFallbackSvg(i));
+    acumuladas.push(criarFallbackSvg(i, tituloPack));
   }
 
   poolImagensPorTag[tag] = acumuladas;
@@ -126,7 +169,7 @@ function obterDefinicaoPack(indiceGlobal) {
   };
 }
 
-async function renderizarPackAtual() {
+async function renderizarPackAtual(forcarAtualizacao = false) {
   const listaContainer = document.getElementById("lista-packs");
   listaContainer.innerHTML = `<div class="pack-card"><div class="pack-meta">Carregando 1 pack de 30 stickers...</div></div>`;
 
@@ -149,7 +192,7 @@ async function renderizarPackAtual() {
     packInfo = candidato;
   }
 
-  const pool = await garantirPoolTag(packInfo.tag);
+  const pool = await garantirPoolTag(packInfo.tag, packInfo.titulo, forcarAtualizacao);
   const stickers30 = [];
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
     const imgUrl = pool[(packInfo.indiceGlobal * 3 + i) % pool.length];
@@ -173,7 +216,7 @@ async function renderizarPackAtual() {
 
   const miniaturas = stickers30.map((st, idx) => `
     <div class="sticker-box" onclick="interagirSticker('${st.img}', '${st.som || ''}')">
-      <img src="${st.img}" alt="Sticker ${idx + 1}" onerror="this.onerror=null;this.src='${criarFallbackSvg(idx)}';">
+      <img src="${st.img}" alt="Sticker ${idx + 1}" onerror="this.onerror=null;this.src='${criarFallbackSvg(idx, packInfo.titulo)}';">
       ${st.som ? '<span class="sound-indicator">🔊</span>' : ''}
     </div>
   `).join("");
@@ -185,7 +228,10 @@ async function renderizarPackAtual() {
           <div class="pack-title">${packInfo.titulo}</div>
           <div class="pack-meta">${packInfo.autor} • 30 stickers</div>
         </div>
-        <button class="btn-whatsapp-send" onclick="exportarPackAtual()">+ WhatsApp</button>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-tool" onclick="renderizarPackAtual(true)">🔄</button>
+          <button class="btn-whatsapp-send" onclick="exportarPackAtual()">+ WhatsApp</button>
+        </div>
       </div>
       <div class="pack-stickers-row">${miniaturas}</div>
     </div>
