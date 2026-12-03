@@ -1,1 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sticker Studio | Made By Lyam</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="glass-header">
+    <div class="logo-area">
+      <h1>Sticker<span>Studio</span></h1>
+      <span class="badge-lyam">Made By Lyam</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="mudarAba('explorar')">📦 Packs Prontos</button>
+      <button class="tab-btn" onclick="mudarAba('criar')">🎨 Criar Sticker</button>
+    </nav>
+  </header>
+
+  <!-- ABA 1: EXPLORAR PACKS -->
+  <main id="aba-explorar" class="container active-section">
+    
+    <!-- Filtros de Categoria -->
+    <div class="categorias">
+      <button class="cat-chip active" onclick="filtrarPacks('todos', this)">Todos</button>
+      <button class="cat-chip" onclick="filtrarPacks('estatico', this)">🖼️ Estáticos</button>
+      <button class="cat-chip" onclick="filtrarPacks('animado', this)">⚡ Animados</button>
+      <button class="cat-chip" onclick="filtrarPacks('som', this)">🔊 Com Som</button>
+      <button class="cat-chip" onclick="filtrarPacks('anime', this)">🔥 Anime & Geek</button>
+    </div>
+
+    <!-- Lista de Packs -->
+    <div id="lista-packs" class="packs-grid"></div>
+  </main>
+
+  <!-- ABA 2: CRIADOR DE STICKERS PRÓPRIOS -->
+  <main id="aba-criar" class="container hidden-section">
+    <div class="creator-card">
+      <h2>Crie seu Próprio Sticker</h2>
+      <p class="subtitle">Formato automático 512x512 WebP para WhatsApp</p>
+
+      <!-- Área de Desenho / Preview -->
+      <div class="canvas-wrapper">
+        <canvas id="stickerCanvas" width="512" height="512"></canvas>
+      </div>
+
+      <!-- Ferramentas -->
+      <div class="tools-panel">
+        <label class="btn-upload">
+          📁 Escolher Foto / GIF
+          <input type="file" id="uploadImg" accept="image/*" hidden>
+        </label>
+
+        <div class="input-group">
+          <input type="text" id="textoSticker" placeholder="Digite um texto para o sticker...">
+          <input type="color" id="corTexto" value="#ffffff" title="Cor do Texto">
+          <button class="btn-action" onclick="adicionarTexto()">+ Texto</button>
+        </div>
+
+        <div class="tools-row">
+          <button class="btn-tool" onclick="ativarBorracha()">🧽 Borracha</button>
+          <button class="btn-tool" onclick="aplicarBordaBranca()">⬜ Borda Branca</button>
+          <button class="btn-tool danger" onclick="limparCanvas()">🗑️ Limpar</button>
+        </div>
+
+        <!-- Opção de adicionar som ao sticker -->
+        <div class="sound-attach">
+          <label>🔊 Anexar Áudio (Opcional - MP3):</label>
+          <input type="file" id="uploadSom" accept="audio/*">
+        </div>
+
+        <div class="export-actions">
+          <button class="btn-whatsapp" onclick="baixarStickerWebP()">⬇️ Baixar Sticker (.WebP)</button>
+          <button class="btn-pack-add" onclick="salvarNoMeuPack()">➕ Salvar no Meu Pack</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Meu Pack Personalizado -->
+    <div class="my-pack-section">
+      <div class="pack-header">
+        <div>
+          <h3>Meu Pack Personalizado</h3>
+          <span class="author-tag">Made By Lyam • <span id="contador-stickers">0</span>/30 stickers</span>
+        </div>
+        <button class="btn-whatsapp-send" onclick="enviarParaWhatsApp()">📲 Enviar Pack ao WhatsApp</button>
+      </div>
+      <div id="grid-meu-pack" class="mini-stickers-grid"></div>
+    </div>
+  </main>
+
+  <footer class="footer-lyam">
+    <p>Desenvolvido com tecnologia Web • <strong>Made By Lyam</strong></p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
 
