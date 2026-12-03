@@ -2,16 +2,16 @@ const TOTAL_PACKS_CATALOGO = 30000;
 const STICKERS_POR_PACK = 30;
 
 const colecoesTematicas = [
-  { base: "Anime Reações & Expressões", categoria: "estatico", tag: "smile", nekosCat: "smile" },
-  { base: "Waifus & Personagens Clássicos", categoria: "anime", tag: "waifu", nekosCat: "waifu" },
-  { base: "Nekos & Estilo Kawaii", categoria: "anime", tag: "neko", nekosCat: "neko" },
-  { base: "Ação, Impacto & Lutas", categoria: "animado", tag: "kick", nekosCat: "kick" },
-  { base: "Golpes & Energia Máxima", categoria: "animado", tag: "punch", nekosCat: "punch" },
-  { base: "Abraços & Momentos Reais", categoria: "anime", tag: "hug", nekosCat: "hug" },
-  { base: "Tristeza, Chuva & Drama", categoria: "estatico", tag: "cry", nekosCat: "cry" },
-  { base: "Risadas & Zueira Pesada", categoria: "animado", tag: "laugh", nekosCat: "laugh" },
-  { base: "Dança, Ritmo & Vibe", categoria: "animado", tag: "dance", nekosCat: "dance" },
-  { base: "Charme, Piscada & Atitude", categoria: "estatico", tag: "wink", nekosCat: "wink" }
+  { base: "Memes & Reações do Dia", categoria: "estatico", tag: "memes", nekosCat: null, tipoFonte: "gatos_memes", temSom: true },
+  { base: "Anime Reações & Expressões", categoria: "anime", tag: "smile", nekosCat: "smile", tipoFonte: "nekos", temSom: true },
+  { base: "Ciência, Espaço & Futuro", categoria: "estatico", tag: "space", nekosCat: null, tipoFonte: "picsum", temSom: false },
+  { base: "Ação, Impacto & Lutas", categoria: "animado", tag: "kick", nekosCat: "kick", tipoFonte: "nekos", temSom: true },
+  { base: "Música, Beats & Vibe", categoria: "animado", tag: "dance", nekosCat: "dance", tipoFonte: "nekos", temSom: true },
+  { base: "Natureza, Paisagens & Clima", categoria: "estatico", tag: "nature", nekosCat: null, tipoFonte: "picsum", temSom: false },
+  { base: "Waifus & Personagens Clássicos", categoria: "anime", tag: "waifu", nekosCat: "waifu", tipoFonte: "nekos", temSom: false },
+  { base: "Risadas & Zueira Pesada", categoria: "animado", tag: "laugh", nekosCat: "laugh", tipoFonte: "nekos", temSom: true },
+  { base: "Urbano, Neon & Cyberpunk", categoria: "estatico", tag: "neon", nekosCat: null, tipoFonte: "picsum", temSom: true },
+  { base: "Nekos & Estilo Kawaii", categoria: "anime", tag: "neko", nekosCat: "neko", tipoFonte: "nekos", temSom: true }
 ];
 
 let poolImagensPorTag = {};
@@ -20,15 +20,42 @@ let packsCustomizados = [];
 let categoriaAtiva = "todos";
 let indicePackAtual = 0;
 let packAtualEmExibicao = null;
-let statusApiTexto = "Carregando stickers reais...";
+let statusApiTexto = "Catálogo variado + som ativo";
 let buscandoApi = false;
 
 let meuPack = [];
 let somAnexadoBase64 = null;
 let modoBorracha = false;
+let audioCtxLyam = null;
 
 const canvas = document.getElementById("stickerCanvas");
 const ctx = canvas ? canvas.getContext("2d") : null;
+
+function tocarEfeitoSom(indiceSom) {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioCtxLyam) audioCtxLyam = new AudioContextClass();
+    if (audioCtxLyam.state === "suspended") audioCtxLyam.resume();
+
+    const osc = audioCtxLyam.createOscillator();
+    const gain = audioCtxLyam.createGain();
+    const notas = [523.25, 659.25, 783.99, 440.0, 587.33, 880.0];
+    const freq = notas[Math.abs(indiceSom || 0) % notas.length];
+
+    osc.type = indiceSom % 2 === 0 ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(freq, audioCtxLyam.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtxLyam.currentTime + 0.14);
+
+    gain.gain.setValueAtTime(0.16, audioCtxLyam.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtxLyam.currentTime + 0.18);
+
+    osc.connect(gain);
+    gain.connect(audioCtxLyam.destination);
+    osc.start();
+    osc.stop(audioCtxLyam.currentTime + 0.19);
+  } catch (e) {}
+}
 
 function obterContentorPrincipal() {
   return (
@@ -73,7 +100,7 @@ function prepararInterface() {
     const inp = document.createElement("input");
     inp.type = "text";
     inp.id = "buscaPackInput";
-    inp.placeholder = "Tema (ex: Naruto, Susto, Meme)...";
+    inp.placeholder = "Tema (ex: Memes, Espaço, Anime)...";
 
     const btn = document.createElement("button");
     btn.className = "btn-generate";
@@ -145,6 +172,27 @@ function criarFallbackSvg(indice, tituloPack, idPackNum) {
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
+function gerarUrlsVariadasPorTema(temaObj, idPackNum) {
+  const urls = [];
+  const baseSeed = (idPackNum || 0) * 100;
+
+  if (temaObj.tipoFonte === "gatos_memes") {
+    for (let i = 0; i < STICKERS_POR_PACK; i++) {
+      urls.push("https://cataas.com/cat?width=300&height=300&s=" + (baseSeed + i));
+    }
+    return urls;
+  }
+
+  if (temaObj.tipoFonte === "picsum") {
+    for (let i = 0; i < STICKERS_POR_PACK; i++) {
+      urls.push("https://picsum.photos/seed/" + encodeURIComponent(temaObj.tag + "_" + (baseSeed + i)) + "/300/300");
+    }
+    return urls;
+  }
+
+  return montarPoolBase(temaObj, idPackNum);
+}
+
 function montarPoolBase(temaObj, idPackNum) {
   const lista = [];
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
@@ -153,10 +201,20 @@ function montarPoolBase(temaObj, idPackNum) {
   return lista;
 }
 
-async function carregarImagensReaisDaApi(tag, nekosCat) {
-  if (!nekosCat || typeof fetch !== "function") return;
+async function carregarImagensReaisDaApi(temaObj, idPackNum) {
+  const tag = temaObj.tag;
+
+  if (temaObj.tipoFonte === "gatos_memes" || temaObj.tipoFonte === "picsum") {
+    poolImagensPorTag[tag] = gerarUrlsVariadasPorTema(temaObj, idPackNum);
+    statusApiTexto = "Stickers variados + som";
+    renderizarPackAtual();
+    return;
+  }
+
+  if (!temaObj.nekosCat || typeof fetch !== "function") return;
+
   try {
-    const resp = await fetch("https://nekos.best/api/v2/" + encodeURIComponent(nekosCat) + "?amount=20");
+    const resp = await fetch("https://nekos.best/api/v2/" + encodeURIComponent(temaObj.nekosCat) + "?amount=20");
     if (!resp.ok) return;
     const data = await resp.json();
     if (!data || !Array.isArray(data.results)) return;
@@ -171,12 +229,13 @@ async function carregarImagensReaisDaApi(tag, nekosCat) {
 
     if (urls.length > 0) {
       poolImagensPorTag[tag] = urls;
-      cachePacksFixos = {};
-      statusApiTexto = "Stickers reais carregados";
+      delete cachePacksFixos["pack_" + idPackNum];
+      statusApiTexto = "Stickers carregados + som";
       renderizarPackAtual();
     }
   } catch (e) {
-    statusApiTexto = "Sem conexão com API (reserva ativa)";
+    poolImagensPorTag[tag] = gerarUrlsVariadasPorTema(temaObj, idPackNum);
+    statusApiTexto = "Modo alternativo + som";
   }
 }
 
@@ -185,8 +244,7 @@ async function iniciarCatalogoReal() {
   buscandoApi = true;
 
   for (let i = 0; i < colecoesTematicas.length; i++) {
-    const item = colecoesTematicas[i];
-    await carregarImagensReaisDaApi(item.tag, item.nekosCat);
+    await carregarImagensReaisDaApi(colecoesTematicas[i], i);
   }
 
   buscandoApi = false;
@@ -223,22 +281,22 @@ function montarPoolCombinado(packInfo) {
     return typeof u === "string" && u.indexOf("data:image/svg+xml") !== 0;
   });
 
-  const baseDisponivel = urlsReaisTema.length > 0 ? urlsReaisTema : todasUrls;
+  let baseDisponivel = urlsReaisTema.length >= STICKERS_POR_PACK
+    ? urlsReaisTema
+    : urlsReaisTema.concat(todasUrls);
 
   if (!baseDisponivel || baseDisponivel.length === 0) {
-    return montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
+    baseDisponivel = gerarUrlsVariadasPorTema(packInfo.temaObj, packInfo.indiceGlobal);
   }
 
   const stickers30 = [];
-  const passo = packInfo.indiceGlobal * 13 + 1;
-  const inicio = (packInfo.indiceGlobal * 29) % baseDisponivel.length;
-
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
-    const idx = (inicio + i * passo) % baseDisponivel.length;
+    const idx = (packInfo.indiceGlobal * 7 + i) % baseDisponivel.length;
+    const comSom = packInfo.temaObj.temSom || (i % 3 === 0);
     stickers30.push({
       slot: i + 1,
       img: baseDisponivel[idx],
-      som: null
+      som: comSom ? "synth_" + ((packInfo.indiceGlobal + i) % 6) : null
     });
   }
 
@@ -269,8 +327,8 @@ function renderizarPackAtual() {
 
   const chave = packInfo.temaObj.tag;
   if (!poolImagensPorTag[chave]) {
-    poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
-    carregarImagensReaisDaApi(chave, packInfo.temaObj.nekosCat);
+    poolImagensPorTag[chave] = gerarUrlsVariadasPorTema(packInfo.temaObj, packInfo.indiceGlobal);
+    carregarImagensReaisDaApi(packInfo.temaObj, packInfo.indiceGlobal);
   }
 
   if (!cachePacksFixos[packInfo.id]) {
@@ -322,7 +380,7 @@ function renderizarPackAtual() {
   btnReload.textContent = "🔄";
   btnReload.onclick = function () {
     delete cachePacksFixos[packInfo.id];
-    carregarImagensReaisDaApi(chave, packInfo.temaObj.nekosCat);
+    poolImagensPorTag[chave] = gerarUrlsVariadasPorTema(packInfo.temaObj, packInfo.indiceGlobal + Date.now() % 97);
     renderizarPackAtual();
   };
 
@@ -352,6 +410,13 @@ function renderizarPackAtual() {
     box.style.display = "flex";
     box.style.alignItems = "center";
     box.style.justifyContent = "center";
+    box.style.cursor = "pointer";
+
+    box.onclick = function () {
+      if (st.som) {
+        tocarEfeitoSom(idx + packInfo.indiceGlobal);
+      }
+    };
 
     const img = document.createElement("img");
     const fallback = criarFallbackSvg(idx, packInfo.titulo, packInfo.indiceGlobal);
@@ -367,6 +432,15 @@ function renderizarPackAtual() {
     };
 
     box.appendChild(img);
+
+    if (st.som) {
+      const badgeSom = document.createElement("span");
+      badgeSom.textContent = "🔊";
+      badgeSom.style.cssText =
+        "position:absolute;right:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,0.65);border-radius:6px;padding:1px 4px;";
+      box.appendChild(badgeSom);
+    }
+
     row.appendChild(box);
   });
 
@@ -396,14 +470,27 @@ function gerarPackPorTema() {
   if (!termo) return;
 
   const temaBase = colecoesTematicas[indicePackAtual % colecoesTematicas.length];
+  const seedCustom = Math.floor(Math.random() * TOTAL_PACKS_CATALOGO);
+  poolImagensPorTag["custom_" + seedCustom] = gerarUrlsVariadasPorTema(
+    { tag: "custom_" + seedCustom, tipoFonte: "picsum" },
+    seedCustom
+  );
+
   packsCustomizados = [
     {
       id: "custom_" + Date.now(),
-      indiceGlobal: Math.floor(Math.random() * TOTAL_PACKS_CATALOGO),
+      indiceGlobal: seedCustom,
       titulo: termo + " (30 Stickers)",
       autor: "Made By Lyam",
       categoria: temaBase.categoria,
-      temaObj: temaBase
+      temaObj: {
+        base: termo,
+        categoria: temaBase.categoria,
+        tag: "custom_" + seedCustom,
+        nekosCat: null,
+        tipoFonte: "picsum",
+        temSom: true
+      }
     }
   ];
 
