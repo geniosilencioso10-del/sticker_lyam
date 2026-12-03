@@ -15,6 +15,7 @@ const colecoesTematicas = [
 ];
 
 let poolImagensPorTag = {};
+let cachePacksFixos = {};
 let packsCustomizados = [];
 let categoriaAtiva = "todos";
 let indicePackAtual = 0;
@@ -83,7 +84,7 @@ function prepararInterface() {
   }
 }
 
-function criarFallbackSvg(indice, tituloPack) {
+function criarFallbackSvg(indice, tituloPack, idPackNum) {
   const gradientes = [
     ["#7c4dff", "#3d5afe"],
     ["#00e676", "#00b0ff"],
@@ -91,18 +92,18 @@ function criarFallbackSvg(indice, tituloPack) {
     ["#ff9100", "#ff3d00"],
     ["#00e5ff", "#2979ff"]
   ];
-  const par = gradientes[indice % gradientes.length];
+  const par = gradientes[(indice + (idPackNum || 0)) % gradientes.length];
   const etiqueta = String(tituloPack || "LYAM").replace(/[<>&"']/g, "").slice(0, 12);
 
   const svg =
     "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'>" +
-    "<defs><linearGradient id='g" + indice + "' x1='0' y1='0' x2='1' y2='1'>" +
+    "<defs><linearGradient id='g" + indice + "_" + (idPackNum || 0) + "' x1='0' y1='0' x2='1' y2='1'>" +
     "<stop offset='0%' stop-color='" + par[0] + "'/>" +
     "<stop offset='100%' stop-color='" + par[1] + "'/>" +
     "</linearGradient></defs>" +
     "<rect width='256' height='256' rx='36' fill='#141926'/>" +
-    "<rect x='14' y='14' width='228' height='228' rx='28' fill='none' stroke='url(#g" + indice + ")' stroke-width='4'/>" +
-    "<circle cx='128' cy='102' r='44' fill='url(#g" + indice + ")' opacity='0.9'/>" +
+    "<rect x='14' y='14' width='228' height='228' rx='28' fill='none' stroke='url(#g" + indice + "_" + (idPackNum || 0) + ")' stroke-width='4'/>" +
+    "<circle cx='128' cy='102' r='44' fill='url(#g" + indice + "_" + (idPackNum || 0) + ")' opacity='0.9'/>" +
     "<text x='128' y='112' font-size='26' font-weight='bold' font-family='sans-serif' fill='#ffffff' text-anchor='middle'>#" + (indice + 1) + "</text>" +
     "<text x='128' y='184' font-size='18' font-weight='bold' font-family='sans-serif' fill='#f5f7ff' text-anchor='middle'>" + etiqueta + "</text>" +
     "<text x='128' y='212' font-size='13' font-family='sans-serif' fill='#9aa3ba' text-anchor='middle'>Made By Lyam</text>" +
@@ -111,15 +112,15 @@ function criarFallbackSvg(indice, tituloPack) {
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
-function montarPoolBase(temaObj) {
+function montarPoolBase(temaObj, idPackNum) {
   const lista = [];
   for (let i = 0; i < STICKERS_POR_PACK; i++) {
-    lista.push(criarFallbackSvg(i, temaObj.base));
+    lista.push(criarFallbackSvg(i, temaObj.base, idPackNum));
   }
   return lista;
 }
 
-async function atualizarPoolComApi(temaObj) {
+async function atualizarPoolComApi(temaObj, packInfo) {
   const chave = temaObj.tag;
   let reais = [];
 
@@ -143,6 +144,7 @@ async function atualizarPoolComApi(temaObj) {
       completo.push(reais[i % reais.length]);
     }
     poolImagensPorTag[chave] = completo;
+    delete cachePacksFixos[packInfo.id];
     renderizarPackAtual(false);
   }
 }
@@ -158,6 +160,19 @@ function obterDefinicaoPack(indiceGlobal) {
     categoria: tema.categoria,
     temaObj: tema
   };
+}
+
+function construirStickersFixosPack(packInfo, pool) {
+  const stickers30 = [];
+  const baseOffset = (packInfo.indiceGlobal * STICKERS_POR_PACK) % pool.length;
+  for (let i = 0; i < STICKERS_POR_PACK; i++) {
+    stickers30.push({
+      slot: i + 1,
+      img: pool[(baseOffset + i) % pool.length],
+      som: null
+    });
+  }
+  return stickers30;
 }
 
 function renderizarPackAtual(forcarApi) {
@@ -184,22 +199,19 @@ function renderizarPackAtual(forcarApi) {
 
   const chave = packInfo.temaObj.tag;
   if (!poolImagensPorTag[chave]) {
-    poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj);
+    poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
   }
 
   if (forcarApi || !poolImagensPorTag[chave]._apiTentada) {
     poolImagensPorTag[chave]._apiTentada = true;
-    atualizarPoolComApi(packInfo.temaObj);
+    atualizarPoolComApi(packInfo.temaObj, packInfo);
   }
 
-  const pool = poolImagensPorTag[chave];
-  const stickers30 = [];
-  for (let i = 0; i < STICKERS_POR_PACK; i++) {
-    stickers30.push({
-      img: pool[(packInfo.indiceGlobal * 3 + i) % pool.length],
-      som: null
-    });
+  if (!cachePacksFixos[packInfo.id]) {
+    cachePacksFixos[packInfo.id] = construirStickersFixosPack(packInfo, poolImagensPorTag[chave]);
   }
+
+  const stickers30 = cachePacksFixos[packInfo.id];
 
   packAtualEmExibicao = {
     id: packInfo.id,
@@ -215,7 +227,7 @@ function renderizarPackAtual(forcarApi) {
 
   const miniaturas = stickers30
     .map(function (st, idx) {
-      const fallback = criarFallbackSvg(idx, packInfo.titulo);
+      const fallback = criarFallbackSvg(idx, packInfo.titulo, packInfo.indiceGlobal);
       return (
         '<div class="sticker-box">' +
         '<img src="' + st.img + '" alt="Sticker ' + (idx + 1) + '" onerror="this.onerror=null;this.src=\'' + fallback + '\';">' +
@@ -229,7 +241,7 @@ function renderizarPackAtual(forcarApi) {
     '<div class="pack-top">' +
     "<div>" +
     '<div class="pack-title">' + packInfo.titulo + "</div>" +
-    '<div class="pack-meta">' + packInfo.autor + " • 30 stickers</div>" +
+    '<div class="pack-meta">' + packInfo.autor + " • 30 stickers fixos</div>" +
     "</div>" +
     '<div style="display:flex;gap:6px;">' +
     '<button class="btn-tool" onclick="renderizarPackAtual(true)">🔄</button>' +
