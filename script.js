@@ -20,6 +20,7 @@ let packsCustomizados = [];
 let categoriaAtiva = "todos";
 let indicePackAtual = 0;
 let packAtualEmExibicao = null;
+let statusApiTexto = "Cartões locais ativos";
 
 let meuPack = [];
 let somAnexadoBase64 = null;
@@ -27,23 +28,6 @@ let modoBorracha = false;
 
 const canvas = document.getElementById("stickerCanvas");
 const ctx = canvas ? canvas.getContext("2d") : null;
-
-function iniciarAppLyam() {
-  try {
-    configurarDesenho();
-    prepararInterface();
-    renderizarPackAtual(false);
-  } catch (err) {
-    const lista = obterContentorPacks();
-    lista.textContent = "Erro ao iniciar: " + (err && err.message ? err.message : err);
-  }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", iniciarAppLyam);
-} else {
-  iniciarAppLyam();
-}
 
 function obterContentorPrincipal() {
   return (
@@ -54,11 +38,15 @@ function obterContentorPrincipal() {
 }
 
 function obterContentorPacks() {
+  const principal = obterContentorPrincipal();
+  if (principal && principal.classList && principal.classList.contains("hidden-section")) {
+    principal.classList.remove("hidden-section");
+  }
   let el = document.getElementById("lista-packs");
   if (!el) {
     el = document.createElement("div");
     el.id = "lista-packs";
-    obterContentorPrincipal().appendChild(el);
+    principal.appendChild(el);
   }
   return el;
 }
@@ -80,14 +68,17 @@ function prepararInterface() {
     const searchRow = document.createElement("div");
     searchRow.id = "searchRowLyam";
     searchRow.className = "search-row";
+
     const inp = document.createElement("input");
     inp.type = "text";
     inp.id = "buscaPackInput";
     inp.placeholder = "Tema (ex: Naruto, Susto, Meme)...";
+
     const btn = document.createElement("button");
     btn.className = "btn-generate";
     btn.textContent = "+ Pack 30";
     btn.onclick = gerarPackPorTema;
+
     searchRow.appendChild(inp);
     searchRow.appendChild(btn);
     base.insertBefore(searchRow, lista);
@@ -161,38 +152,6 @@ function montarPoolBase(temaObj, idPackNum) {
   return lista;
 }
 
-async function preencherPoolEmSegundoPlano(temaObj) {
-  const chave = temaObj.tag;
-  if (poolImagensPorTag[chave] && poolImagensPorTag[chave]._apiPronta) return;
-  if (!poolImagensPorTag[chave]) {
-    poolImagensPorTag[chave] = montarPoolBase(temaObj, 0);
-  }
-  poolImagensPorTag[chave]._apiPronta = true;
-
-  try {
-    const respNekos = await fetch("https://nekos.best/api/v2/" + temaObj.nekosCat + "?amount=20");
-    if (respNekos.ok) {
-      const dataNekos = await respNekos.json();
-      if (dataNekos && Array.isArray(dataNekos.results)) {
-        const urls = [];
-        dataNekos.results.forEach(function (item) {
-          if (item && item.url && urls.indexOf(item.url) === -1) {
-            urls.push(item.url);
-          }
-        });
-        if (urls.length > 0) {
-          const completo = [];
-          for (let i = 0; i < STICKERS_POR_PACK; i++) {
-            completo.push(urls[i % urls.length]);
-          }
-          completo._apiPronta = true;
-          poolImagensPorTag[chave] = completo;
-        }
-      }
-    }
-  } catch (_) {}
-}
-
 function obterDefinicaoPack(indiceGlobal) {
   const tema = colecoesTematicas[indiceGlobal % colecoesTematicas.length];
   const volume = Math.floor(indiceGlobal / colecoesTematicas.length) + 1;
@@ -242,133 +201,135 @@ function montarPoolCombinado(packInfo) {
   return stickers30;
 }
 
-function renderizarPackAtual(forcarRecarregarApi) {
-  try {
-    const listaContainer = obterContentorPacks();
+function renderizarPackAtual() {
+  const listaContainer = obterContentorPacks();
 
-    let packInfo;
-    if (packsCustomizados.length > 0 && indicePackAtual === 0 && categoriaAtiva === "todos") {
-      packInfo = packsCustomizados[0];
-    } else {
-      let passo = indicePackAtual;
-      let candidato = obterDefinicaoPack(passo);
+  let packInfo;
+  if (packsCustomizados.length > 0 && indicePackAtual === 0 && categoriaAtiva === "todos") {
+    packInfo = packsCustomizados[0];
+  } else {
+    let passo = indicePackAtual;
+    let candidato = obterDefinicaoPack(passo);
 
-      if (categoriaAtiva !== "todos") {
-        let tentativas = 0;
-        while (candidato.categoria !== categoriaAtiva && tentativas < 200) {
-          passo = (passo + 1) % TOTAL_PACKS_CATALOGO;
-          candidato = obterDefinicaoPack(passo);
-          tentativas++;
-        }
-        indicePackAtual = passo;
+    if (categoriaAtiva !== "todos") {
+      let tentativas = 0;
+      while (candidato.categoria !== categoriaAtiva && tentativas < 200) {
+        passo = (passo + 1) % TOTAL_PACKS_CATALOGO;
+        candidato = obterDefinicaoPack(passo);
+        tentativas++;
       }
-      packInfo = candidato;
+      indicePackAtual = passo;
     }
-
-    const chave = packInfo.temaObj.tag;
-    if (forcarRecarregarApi && poolImagensPorTag[chave]) {
-      poolImagensPorTag[chave]._apiPronta = false;
-      delete cachePacksFixos[packInfo.id];
-    }
-
-    if (!poolImagensPorTag[chave]) {
-      poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
-    }
-
-    preencherPoolEmSegundoPlano(packInfo.temaObj);
-
-    if (!cachePacksFixos[packInfo.id]) {
-      cachePacksFixos[packInfo.id] = montarPoolCombinado(packInfo);
-    }
-
-    const stickers30 = cachePacksFixos[packInfo.id];
-
-    packAtualEmExibicao = {
-      id: packInfo.id,
-      packName: packInfo.titulo,
-      author: packInfo.autor,
-      stickers: stickers30
-    };
-
-    const indicador = document.getElementById("indicadorPack");
-    if (indicador) {
-      indicador.textContent = "Pack " + (indicePackAtual + 1) + " / " + TOTAL_PACKS_CATALOGO;
-    }
-
-    listaContainer.innerHTML = "";
-
-    const card = document.createElement("div");
-    card.className = "pack-card";
-
-    const top = document.createElement("div");
-    top.className = "pack-top";
-
-    const infoBox = document.createElement("div");
-    const titleEl = document.createElement("div");
-    titleEl.className = "pack-title";
-    titleEl.textContent = packInfo.titulo;
-
-    const metaEl = document.createElement("div");
-    metaEl.className = "pack-meta";
-    metaEl.textContent = packInfo.autor + " • 30 stickers fixos";
-
-    infoBox.appendChild(titleEl);
-    infoBox.appendChild(metaEl);
-
-    const actionsBox = document.createElement("div");
-    actionsBox.style.display = "flex";
-    actionsBox.style.gap = "6px";
-
-    const btnReload = document.createElement("button");
-    btnReload.className = "btn-tool";
-    btnReload.textContent = "🔄";
-    btnReload.onclick = function () {
-      renderizarPackAtual(true);
-    };
-
-    const btnWa = document.createElement("button");
-    btnWa.className = "btn-whatsapp-send";
-    btnWa.textContent = "+ WhatsApp";
-    btnWa.onclick = exportarPackAtual;
-
-    actionsBox.appendChild(btnReload);
-    actionsBox.appendChild(btnWa);
-
-    top.appendChild(infoBox);
-    top.appendChild(actionsBox);
-    card.appendChild(top);
-
-    const row = document.createElement("div");
-    row.className = "pack-stickers-row";
-
-    stickers30.forEach(function (st, idx) {
-      const box = document.createElement("div");
-      box.className = "sticker-box";
-
-      const img = document.createElement("img");
-      const fallback = criarFallbackSvg(idx, packInfo.titulo, packInfo.indiceGlobal);
-      img.alt = "Sticker " + (idx + 1);
-      img.src = st.img;
-      img.onerror = function () {
-        this.onerror = null;
-        this.src = fallback;
-      };
-
-      box.appendChild(img);
-      row.appendChild(box);
-    });
-
-    card.appendChild(row);
-    listaContainer.appendChild(card);
-  } catch (e) {
-    const listaContainer = obterContentorPacks();
-    listaContainer.textContent = "Erro ao renderizar pack: " + (e && e.message ? e.message : e);
+    packInfo = candidato;
   }
+
+  const chave = packInfo.temaObj.tag;
+  if (!poolImagensPorTag[chave]) {
+    poolImagensPorTag[chave] = montarPoolBase(packInfo.temaObj, packInfo.indiceGlobal);
+  }
+
+  if (!cachePacksFixos[packInfo.id]) {
+    cachePacksFixos[packInfo.id] = montarPoolCombinado(packInfo);
+  }
+
+  const stickers30 = cachePacksFixos[packInfo.id];
+
+  packAtualEmExibicao = {
+    id: packInfo.id,
+    packName: packInfo.titulo,
+    author: packInfo.autor,
+    stickers: stickers30
+  };
+
+  const indicador = document.getElementById("indicadorPack");
+  if (indicador) {
+    indicador.textContent = "Pack " + (indicePackAtual + 1) + " / " + TOTAL_PACKS_CATALOGO;
+  }
+
+  listaContainer.innerHTML = "";
+
+  const card = document.createElement("div");
+  card.className = "pack-card";
+  card.style.display = "block";
+  card.style.minHeight = "160px";
+
+  const top = document.createElement("div");
+  top.className = "pack-top";
+
+  const infoBox = document.createElement("div");
+  const titleEl = document.createElement("div");
+  titleEl.className = "pack-title";
+  titleEl.textContent = packInfo.titulo;
+
+  const metaEl = document.createElement("div");
+  metaEl.className = "pack-meta";
+  metaEl.textContent = packInfo.autor + " • 30 stickers • " + statusApiTexto;
+
+  infoBox.appendChild(titleEl);
+  infoBox.appendChild(metaEl);
+
+  const actionsBox = document.createElement("div");
+  actionsBox.style.display = "flex";
+  actionsBox.style.gap = "6px";
+
+  const btnReload = document.createElement("button");
+  btnReload.className = "btn-tool";
+  btnReload.textContent = "🔄";
+  btnReload.onclick = function () {
+    delete cachePacksFixos[packInfo.id];
+    renderizarPackAtual();
+  };
+
+  const btnWa = document.createElement("button");
+  btnWa.className = "btn-whatsapp-send";
+  btnWa.textContent = "+ WhatsApp";
+  btnWa.onclick = exportarPackAtual;
+
+  actionsBox.appendChild(btnReload);
+  actionsBox.appendChild(btnWa);
+
+  top.appendChild(infoBox);
+  top.appendChild(actionsBox);
+  card.appendChild(top);
+
+  const row = document.createElement("div");
+  row.className = "pack-stickers-row";
+  row.style.display = "grid";
+  row.style.gridTemplateColumns = "repeat(5, minmax(0, 1fr))";
+  row.style.gap = "8px";
+  row.style.marginTop = "12px";
+
+  stickers30.forEach(function (st, idx) {
+    const box = document.createElement("div");
+    box.className = "sticker-box";
+    box.style.minHeight = "64px";
+    box.style.display = "flex";
+    box.style.alignItems = "center";
+    box.style.justifyContent = "center";
+
+    const img = document.createElement("img");
+    const fallback = criarFallbackSvg(idx, packInfo.titulo, packInfo.indiceGlobal);
+    img.alt = "Sticker " + (idx + 1);
+    img.src = st.img || fallback;
+    img.style.width = "100%";
+    img.style.height = "auto";
+    img.style.display = "block";
+    img.onerror = function () {
+      this.onerror = null;
+      this.src = fallback;
+    };
+
+    box.appendChild(img);
+    row.appendChild(box);
+  });
+
+  card.appendChild(row);
+  listaContainer.appendChild(card);
 }
 
 function mudarPack(delta) {
   indicePackAtual = (indicePackAtual + delta + TOTAL_PACKS_CATALOGO) % TOTAL_PACKS_CATALOGO;
-  renderizarPackAtual(false);
+  renderizarPackAtual();
 }
 
 function filtrarPacks(cat, btn) {
@@ -378,7 +339,7 @@ function filtrarPacks(cat, btn) {
   if (btn) btn.classList.add("active");
   categoriaAtiva = cat;
   indicePackAtual = 0;
-  renderizarPackAtual(false);
+  renderizarPackAtual();
 }
 
 function gerarPackPorTema() {
@@ -402,7 +363,7 @@ function gerarPackPorTema() {
   indicePackAtual = 0;
   categoriaAtiva = "todos";
   input.value = "";
-  renderizarPackAtual(false);
+  renderizarPackAtual();
 }
 
 function exportarPackAtual() {
@@ -477,4 +438,57 @@ function adicionarTexto() {
   const cor = document.getElementById("corTexto").value;
   if (!texto) return;
   ctx.font = "bold 48px Poppins, sans-serif";
-  ctx.textAlign
+  ctx.textAlign = "center";
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#000000";
+  ctx.strokeText(texto, 256, 450);
+  ctx.fillStyle = cor;
+  ctx.fillText(texto, 256, 450);
+}
+
+function ativarBorracha() {
+  modoBorracha = !modoBorracha;
+  alert(modoBorracha ? "Borracha ativada!" : "Borracha desativada.");
+}
+
+function configurarDesenho() {
+  if (!canvas || !ctx) return;
+  let apagando = false;
+  canvas.addEventListener("touchstart", function () {
+    if (modoBorracha) apagando = true;
+  });
+  canvas.addEventListener("touchend", function () {
+    apagando = false;
+  });
+  canvas.addEventListener("touchmove", function (e) {
+    if (!apagando || !modoBorracha) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    const x = (touch.clientX - rect.left) * (512 / rect.width);
+    const y = (touch.clientY - rect.top) * (512 / rect.height);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  });
+}
+
+function aplicarBordaBranca() {
+  if (!ctx) return;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 492, 492);
+}
+
+function limparCanvas() {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, 512, 512);
+}
+
+function baixarStickerWebP() {
+  if (!canvas) return;
+  const link = document.createElement("a");
+  link.download = "sticker-made-by-lyam.webp";
+  link.href = canvas.toDataURL("image/webp", 0.85);
